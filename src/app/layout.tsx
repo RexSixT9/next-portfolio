@@ -56,6 +56,20 @@ export const metadata: Metadata = {
   },
 };
 
+const personSchema = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": DATA.name,
+  "url": DATA.url,
+  "image": `${DATA.url}/me.jpg`,
+  "jobTitle": "Software Developer",
+  "description": DATA.description,
+  "sameAs": [
+    "https://github.com/RexSixT9",
+    "https://linkedin.com/in/amalrxj",
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -70,6 +84,11 @@ export default function RootLayout({
           geistMono.variable
         )}
       >
+        <script
+          type="application/ld+json"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
+        />
         <ThemeProvider attribute="class" defaultTheme="light">
           <TooltipProvider delayDuration={0}>
             <div className="absolute inset-0 top-0 left-0 right-0 h-[100px] overflow-hidden z-0">
