@@ -1,0 +1,49 @@
+---
+title: "DealDrop: a price tracker that watches so you don't have to"
+publishedAt: "2026-11-20"
+updatedAt: "2026-11-20"
+author: "Amal Raj K V"
+summary: "How I built and shipped DealDrop — a small Next.js app that tracks product prices, charts their history, and emails you when they drop."
+image: "/projects/dealdrop.png"
+---
+
+I got tired of opening twenty tabs just to check whether something had gone on sale. DealDrop is the small app I built to fix that: paste a product URL, and it watches the price for you.
+
+<MediaContainer src="/projects/dealdrop.png" alt="DealDrop dashboard showing a watched product and its price history" />
+
+## The idea
+
+Most price trackers are either bloated or ask you to install something. I wanted the opposite — a single page where you paste a link, see the current price and its history, and get an email when it drops below what you're willing to pay.
+
+So the whole product is three actions: **add a link**, **watch the chart**, **get an alert**.
+
+## How it works
+
+1. **Sign in.** Supabase handles authentication, including Google and GitHub OAuth. Each user's watchlist and price history are kept private with row-level security.
+2. **Add a product.** You paste a URL. A Firecrawl-powered scrape pulls the title, image and current price, then stores a snapshot.
+3. **Check on a schedule.** A cron endpoint runs in the background and refreshes every tracked price, appending to the history so the chart tells a story over time.
+4. **Get alerted.** When a price drops, Resend sends an email with a direct link back to the product.
+
+## The stack
+
+| Layer | What I used |
+| --- | --- |
+| Frontend | Next.js (App Router), React, TypeScript |
+| Styling | Tailwind CSS |
+| Auth & data | Supabase (Postgres, Auth, RLS) |
+| Product data | Firecrawl |
+| Charts | Recharts |
+| Email | Resend |
+| Scheduling | Cron-triggered API route |
+
+---
+
+## What I learned
+
+The hardest part wasn't the UI — it was the messy middle. Product pages change their markup constantly, so the scraper needed sensible fallbacks. Scheduled jobs needed to be idempotent so a retry wouldn't double-count a price. And auth needed to feel invisible while still keeping each watchlist private.
+
+Building this end to end taught me more about shipping than any tutorial did: deploying a real URL, wiring environment variables, watching logs, and fixing the small things that only show up once other people use it.
+
+## Try it
+
+DealDrop is live at [deals.r6t9.space](https://deals.r6t9.space), and the code is on [GitHub](https://github.com/RexSixT9/dealdrop). Feedback and bug reports are welcome.

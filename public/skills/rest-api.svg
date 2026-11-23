@@ -1,0 +1,6 @@
+<svg fill="none" role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+  <title>REST APIs</title>
+  <path d="M8.5 3H7.8A2.8 2.8 0 0 0 5 5.8v3.4A2.8 2.8 0 0 1 2.2 12 2.8 2.8 0 0 1 5 14.8v3.4A2.8 2.8 0 0 0 7.8 21h.7" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15.5 3h.7A2.8 2.8 0 0 1 19 5.8v3.4A2.8 2.8 0 0 0 21.8 12 2.8 2.8 0 0 0 19 14.8v3.4A2.8 2.8 0 0 1 16.2 21h-.7" stroke="#0EA5E9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="12" cy="12" r="1.4" fill="#0EA5E9"/>
+</svg>
