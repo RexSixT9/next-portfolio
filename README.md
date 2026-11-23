@@ -19,7 +19,7 @@ Blog posts live as `.mdx` files in [`content/`](./content).
 Canonical URLs, Open Graph metadata and JSON-LD use `NEXT_PUBLIC_SITE_URL` if set. Set it to your deploy URL, for example:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://amalraj.vercel.app
+NEXT_PUBLIC_SITE_URL=https://amalrajkv.vercel.app
 ```
 
 If it is not set, the value in `src/data/resume.tsx` is used as the fallback.
