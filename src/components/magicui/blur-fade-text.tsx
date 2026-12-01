@@ -1,86 +1,58 @@
-"use client";
-
 import { cn } from "@/lib/utils";
-import { motion, Variants } from "motion/react";
-import { useMemo } from "react";
 
 interface BlurFadeTextProps {
   text: string;
   className?: string;
   as?: "div" | "h1" | "h2" | "p";
-  variant?: {
-    hidden: { y: number };
-    visible: { y: number };
-  };
   duration?: number;
   characterDelay?: number;
   delay?: number;
   yOffset?: number;
   animateByCharacter?: boolean;
 }
+
+// CSS-only entrance so the headline paints without waiting for hydration.
 const BlurFadeText = ({
   text,
   className,
   as: Tag = "div",
-  variant,
   duration = 0.4,
   characterDelay = 0.03,
   delay = 0,
-  yOffset = 8,
   animateByCharacter = false,
 }: BlurFadeTextProps) => {
-  const defaultVariants: Variants = {
-    hidden: { y: -yOffset, opacity: 0, filter: "blur(8px)" },
-    visible: { y: 0, opacity: 1, filter: "blur(0px)" },
-  };
-  const combinedVariants = variant || defaultVariants;
-  const characters = useMemo(() => Array.from(text), [text]);
+  const animationStyle = (index = 0) => ({
+    animationDuration: `${duration}s`,
+    animationDelay: `${delay + index * characterDelay}s`,
+  });
 
   if (animateByCharacter) {
     return (
       <Tag className="flex">
-        {characters.map((char, i) => {
-          const charVariants: Variants = {
-            hidden: { y: -yOffset, opacity: 0, filter: "blur(8px)" },
-            visible: { y: 0, opacity: 1, filter: "blur(0px)" },
-          };
-          return (
-            <motion.span
-              key={i}
-              initial="hidden"
-              animate="visible"
-              variants={charVariants}
-              transition={{
-                duration,
-                delay: delay + i * characterDelay,
-                ease: "easeOut",
-              }}
-              className={cn("inline-block", className)}
-              style={{ width: char.trim() === "" ? "0.2em" : "auto" }}
-            >
-              {char}
-            </motion.span>
-          );
-        })}
+        {Array.from(text).map((char, i) => (
+          <span
+            key={i}
+            className={cn("blur-fade-in inline-block", className)}
+            style={{
+              ...animationStyle(i),
+              width: char.trim() === "" ? "0.2em" : "auto",
+            }}
+          >
+            {char}
+          </span>
+        ))}
       </Tag>
     );
   }
 
   return (
     <Tag className="flex">
-      <motion.span
-        initial="hidden"
-        animate="visible"
-        variants={combinedVariants}
-        transition={{
-          duration,
-          delay,
-          ease: "easeOut",
-        }}
-        className={cn("inline-block", className)}
+      <span
+        className={cn("blur-fade-in inline-block", className)}
+        style={animationStyle()}
       >
         {text}
-      </motion.span>
+      </span>
     </Tag>
   );
 };
