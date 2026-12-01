@@ -59,15 +59,42 @@ export const metadata: Metadata = {
 const personSchema = {
   "@context": "https://schema.org",
   "@type": "Person",
-  "name": DATA.name,
-  "url": DATA.url,
-  "image": `${DATA.url}/me.jpg`,
-  "jobTitle": "Software Developer",
-  "description": DATA.description,
-  "sameAs": [
+  "@id": `${DATA.url}/#person`,
+  name: DATA.name,
+  url: DATA.url,
+  image: `${DATA.url}${DATA.avatarUrl}`,
+  jobTitle: "Software Developer",
+  description: DATA.description,
+  email: `mailto:${DATA.contact.email}`,
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Kannur",
+    addressRegion: "Kerala",
+    addressCountry: "IN",
+  },
+  alumniOf: DATA.education.map((education) => ({
+    "@type": "CollegeOrUniversity",
+    name: education.school,
+    url: education.href,
+  })),
+  knowsAbout: DATA.skills.map((skill) => skill.name),
+  sameAs: [
     "https://github.com/RexSixT9",
     "https://linkedin.com/in/amalrxj",
   ],
+};
+
+const websiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": `${DATA.url}/#website`,
+  url: DATA.url,
+  name: DATA.name,
+  description: DATA.description,
+  inLanguage: "en",
+  publisher: {
+    "@id": `${DATA.url}/#person`,
+  },
 };
 
 export default function RootLayout({
@@ -87,7 +114,16 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           suppressHydrationWarning
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(personSchema) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(personSchema).replace(/</g, "\\u003c"),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteSchema).replace(/</g, "\\u003c"),
+          }}
         />
         <ThemeProvider attribute="class" defaultTheme="light">
           <TooltipProvider delayDuration={0}>

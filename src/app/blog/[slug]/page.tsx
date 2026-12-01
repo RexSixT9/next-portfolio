@@ -104,15 +104,30 @@ export default async function Blog({
     "@type": "BlogPosting",
     headline: post.title,
     datePublished: post.publishedAt,
-    dateModified: post.publishedAt,
+    dateModified: post.updatedAt ?? post.publishedAt,
     description: post.summary,
     image: post.image
       ? `${DATA.url}${post.image}`
       : `${DATA.url}/blog/${slug}/opengraph-image`,
     url: `${DATA.url}/blog/${slug}`,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": `${DATA.url}/blog/${slug}`,
+    },
+    inLanguage: "en",
     author: {
       "@type": "Person",
       name: DATA.name,
+      url: DATA.url,
+      sameAs: [
+        "https://github.com/RexSixT9",
+        "https://linkedin.com/in/amalrxj",
+      ],
+    },
+    publisher: {
+      "@type": "Person",
+      name: DATA.name,
+      url: DATA.url,
     },
   }).replace(/</g, "\\u003c");
 
