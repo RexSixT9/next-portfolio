@@ -20,6 +20,10 @@ const geistMono = Geist_Mono({
   variable: "--font-mono",
 });
 
+const googleSiteVerification =
+  process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION;
+const bingSiteVerification = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
+
 export const metadata: Metadata = {
   metadataBase: new URL(DATA.url),
   title: {
@@ -54,8 +58,10 @@ export const metadata: Metadata = {
     card: "summary_large_image",
   },
   verification: {
-    google: "",
-    yandex: "",
+    ...(googleSiteVerification && { google: googleSiteVerification }),
+    ...(bingSiteVerification && {
+      other: { "msvalidate.01": bingSiteVerification },
+    }),
   },
 };
 

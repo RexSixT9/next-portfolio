@@ -16,13 +16,24 @@ Blog posts live as `.mdx` files in [`content/`](./content).
 
 ## Site URL
 
-Canonical URLs, Open Graph metadata and JSON-LD use `NEXT_PUBLIC_SITE_URL` if set. Set it to your deploy URL, for example:
+Canonical URLs, Open Graph metadata, JSON-LD, `sitemap.xml`, `robots.txt` and the LLM text files use `NEXT_PUBLIC_SITE_URL` if set. The canonical host is `https://www.r6t9.space`:
 
 ```bash
-NEXT_PUBLIC_SITE_URL=https://amalrajkv.vercel.app
+NEXT_PUBLIC_SITE_URL=https://www.r6t9.space
 ```
 
 If it is not set, the value in `src/data/resume.tsx` is used as the fallback.
+
+## Search engine verification
+
+Add either meta tag from Google Search Console or Bing Webmaster Tools:
+
+```bash
+NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=your-google-token
+NEXT_PUBLIC_BING_SITE_VERIFICATION=your-bing-token
+```
+
+Only the variables you set produce a verification meta tag.
 
 ## Run locally
 
