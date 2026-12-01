@@ -23,12 +23,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(DATA.url),
   title: {
-    default: DATA.name,
+    default: `${DATA.name} — Software Developer`,
     template: `%s | ${DATA.name}`,
   },
   description: DATA.description,
+  authors: [{ name: DATA.name, url: DATA.url }],
+  creator: DATA.name,
+  publisher: DATA.name,
   openGraph: {
-    title: `${DATA.name}`,
+    title: `${DATA.name} — Software Developer`,
     description: DATA.description,
     url: DATA.url,
     siteName: `${DATA.name}`,
@@ -47,7 +50,7 @@ export const metadata: Metadata = {
     },
   },
   twitter: {
-    title: `${DATA.name}`,
+    title: `${DATA.name} — Software Developer`,
     card: "summary_large_image",
   },
   verification: {

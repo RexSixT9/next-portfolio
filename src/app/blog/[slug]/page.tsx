@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { MDXContent } from "@content-collections/mdx/react";
 import { mdxComponents } from "@/mdx-components";
 import Link from "next/link";
+import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 function getSortedPosts() {
@@ -47,6 +48,7 @@ export async function generateMetadata({
   return {
     title,
     description,
+    authors: [{ name: DATA.name, url: DATA.url }],
     alternates: {
       canonical: `/blog/${slug}`,
     },
@@ -131,6 +133,31 @@ export default async function Blog({
     },
   }).replace(/</g, "\\u003c");
 
+  const breadcrumbContent = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Home",
+        item: DATA.url,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Blog",
+        item: `${DATA.url}/blog`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: post.title,
+        item: `${DATA.url}/blog/${slug}`,
+      },
+    ],
+  }).replace(/</g, "\\u003c");
+
   return (
     <section id="blog">
       <script
@@ -140,19 +167,66 @@ export default async function Blog({
           __html: jsonLdContent,
         }}
       />
-      <div className="flex justify-start gap-4 items-center">
-        <Link href="/blog" className="text-sm text-muted-foreground hover:text-foreground transition-colors border border-border rounded-lg px-2 py-1 inline-flex items-center gap-1 mb-6 group" aria-label="Back to Blog">
-          <ChevronLeft className="size-3 group-hover:-translate-x-px transition-transform" />
-          Back to Blog
-        </Link>
-      </div>
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{
+          __html: breadcrumbContent,
+        }}
+      />
+      <nav aria-label="Breadcrumb" className="mb-6">
+        <ol className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+          <li>
+            <Link href="/" className="hover:text-foreground transition-colors">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="size-3" />
+          </li>
+          <li>
+            <Link
+              href="/blog"
+              className="hover:text-foreground transition-colors"
+            >
+              Blog
+            </Link>
+          </li>
+          <li aria-hidden="true">
+            <ChevronRight className="size-3" />
+          </li>
+          <li aria-current="page" className="min-w-0">
+            <span className="block truncate text-foreground">{post.title}</span>
+          </li>
+        </ol>
+      </nav>
       <div className="flex flex-col gap-4">
         <h1 className="title font-semibold text-3xl md:text-4xl tracking-tighter leading-tight">
           {post.title}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {formatDate(post.publishedAt)}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <span>
+            By{" "}
+            <Link
+              href="/#about"
+              className="text-foreground hover:underline underline-offset-4"
+            >
+              {post.author ?? DATA.name}
+            </Link>
+          </span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={post.publishedAt}>
+            Published {formatDate(post.publishedAt)}
+          </time>
+          {post.updatedAt && post.updatedAt !== post.publishedAt && (
+            <>
+              <span aria-hidden="true">·</span>
+              <time dateTime={post.updatedAt}>
+                Updated {formatDate(post.updatedAt)}
+              </time>
+            </>
+          )}
+        </div>
       </div>
       <div className="my-6 flex w-full items-center">
         <div
@@ -168,6 +242,26 @@ export default async function Blog({
       <article className="prose max-w-full text-pretty font-sans leading-relaxed text-muted-foreground dark:prose-invert">
         <MDXContent code={post.mdx} components={mdxComponents} />
       </article>
+
+      <aside className="mt-12 flex items-start gap-4 rounded-xl border border-border p-6">
+        <Image
+          src={DATA.avatarUrl}
+          alt={DATA.name}
+          width={56}
+          height={56}
+          className="size-14 rounded-full border object-cover"
+        />
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold text-foreground">{DATA.name}</p>
+          <p className="text-sm text-muted-foreground">{DATA.description}</p>
+          <Link
+            href="/#about"
+            className="text-sm text-foreground hover:underline underline-offset-4"
+          >
+            More about me
+          </Link>
+        </div>
+      </aside>
 
       <nav className="mt-12 pt-8 max-w-2xl">
         <div className="flex flex-col sm:flex-row justify-between gap-4">
