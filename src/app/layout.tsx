@@ -114,6 +114,9 @@ export default function RootLayout({
           geistMono.variable
         )}
       >
+        <noscript>
+          <style>{`[style*="opacity:0"]{opacity:1!important;filter:none!important;transform:none!important}`}</style>
+        </noscript>
         <script
           type="application/ld+json"
           suppressHydrationWarning
