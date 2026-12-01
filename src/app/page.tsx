@@ -18,9 +18,50 @@ export const metadata: Metadata = {
 
 const BLUR_FADE_DELAY = 0.04;
 
+const FAQS = [
+  {
+    question: "What does Amal Raj K V do?",
+    answer:
+      "Amal Raj K V is a software developer who builds web and mobile applications with React, Next.js and React Native. He graduated with a B.Sc. in Computer Science in 2026 and is looking for a software developer role.",
+  },
+  {
+    question: "What is DealDrop?",
+    answer:
+      "DealDrop is a price-tracking web app that watches product URLs, charts price history and emails you when a price drops. It is built with Next.js, Supabase, Firecrawl and Resend, and is live at deals.r6t9.space.",
+  },
+  {
+    question: "Which technologies does he work with?",
+    answer:
+      "He works with JavaScript, TypeScript, React, Next.js, React Native, Node.js and Express, with PostgreSQL, Supabase and MongoDB for data. He also uses Tailwind CSS, Git and Vercel, and has integrated the ChatGPT and Claude APIs.",
+  },
+  {
+    question: "How can I get in touch?",
+    answer:
+      "Email amalrajkv365@gmail.com or connect on LinkedIn at linkedin.com/in/amalrxj. He is based in Kannur, Kerala, India.",
+  },
+];
+
 export default function Page() {
+  const faqSchema = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: FAQS.map((faq) => ({
+      "@type": "Question",
+      name: faq.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: faq.answer,
+      },
+    })),
+  }).replace(/</g, "\\u003c");
+
   return (
     <main className="min-h-dvh flex flex-col gap-14 relative">
+      <script
+        type="application/ld+json"
+        suppressHydrationWarning
+        dangerouslySetInnerHTML={{ __html: faqSchema }}
+      />
       <section id="hero">
         <div className="mx-auto w-full max-w-2xl space-y-8">
           <div className="gap-2 gap-y-6 flex flex-col md:flex-row justify-between">
@@ -147,6 +188,25 @@ export default function Page() {
         <BlurFade delay={BLUR_FADE_DELAY * 11}>
           <ProjectsSection />
         </BlurFade>
+      </section>
+      <section id="faq">
+        <div className="flex min-h-0 flex-col gap-y-4">
+          <BlurFade delay={BLUR_FADE_DELAY * 13}>
+            <h2 className="text-xl font-bold">Frequently asked questions</h2>
+          </BlurFade>
+          <div className="flex flex-col gap-6">
+            {FAQS.map((faq, index) => (
+              <BlurFade key={faq.question} delay={BLUR_FADE_DELAY * 14 + index * 0.05}>
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="font-semibold text-foreground">{faq.question}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {faq.answer}
+                  </p>
+                </div>
+              </BlurFade>
+            ))}
+          </div>
+        </div>
       </section>
       <section id="contact">
         <BlurFade delay={BLUR_FADE_DELAY * 16}>
