@@ -5,6 +5,7 @@ interface MediaContainerProps {
   alt?: string;
   type?: "image" | "video";
   className?: string;
+  priority?: boolean;
 }
 
 export function MediaContainer({
@@ -12,6 +13,7 @@ export function MediaContainer({
   alt = "",
   type = "image",
   className = "",
+  priority = false,
 }: MediaContainerProps) {
   return (
     <div className={`relative ring-4 ring-muted w-full h-[300px] rounded-lg overflow-hidden flex items-center justify-center ${className}`}>
@@ -20,6 +22,7 @@ export function MediaContainer({
           src={src}
           alt={alt}
           fill
+          priority={priority}
           sizes="(max-width: 768px) 100vw, 672px"
           className="object-cover object-center"
         />
