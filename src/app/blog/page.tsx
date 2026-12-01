@@ -1,5 +1,6 @@
 import BlurFade from "@/components/magicui/blur-fade";
 import { allPosts } from "content-collections";
+import { DATA } from "@/data/resume";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { paginate, normalizePage } from "@/lib/pagination";
@@ -11,6 +12,9 @@ export const metadata: Metadata = {
     "Notes on building web and mobile apps with React, Next.js and React Native, by Amal Raj K V.",
   alternates: {
     canonical: "/blog",
+    types: {
+      "application/rss+xml": `${DATA.url}/rss.xml`,
+    },
   },
   openGraph: {
     title: "Blog",

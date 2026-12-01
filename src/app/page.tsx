@@ -13,6 +13,9 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   alternates: {
     canonical: "/",
+    types: {
+      "application/rss+xml": `${DATA.url}/rss.xml`,
+    },
   },
 };
 

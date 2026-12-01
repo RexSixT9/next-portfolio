@@ -42,7 +42,6 @@ export async function generateMetadata({
     title,
     publishedAt: publishedTime,
     summary: description,
-    image,
   } = post;
 
   return {
@@ -51,6 +50,9 @@ export async function generateMetadata({
     authors: [{ name: DATA.name, url: DATA.url }],
     alternates: {
       canonical: `/blog/${slug}`,
+      types: {
+        "application/rss+xml": `${DATA.url}/rss.xml`,
+      },
     },
     openGraph: {
       title,
@@ -58,21 +60,11 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${DATA.url}/blog/${slug}`,
-      ...(image && {
-        images: [
-          {
-            url: `${DATA.url}${image}`,
-          },
-        ],
-      }),
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      ...(image && {
-        images: [`${DATA.url}${image}`],
-      }),
     },
   };
 }
@@ -108,9 +100,7 @@ export default async function Blog({
     datePublished: post.publishedAt,
     dateModified: post.updatedAt ?? post.publishedAt,
     description: post.summary,
-    image: post.image
-      ? `${DATA.url}${post.image}`
-      : `${DATA.url}/blog/${slug}/opengraph-image`,
+    image: `${DATA.url}/blog/${slug}/opengraph-image`,
     url: `${DATA.url}/blog/${slug}`,
     mainEntityOfPage: {
       "@type": "WebPage",
