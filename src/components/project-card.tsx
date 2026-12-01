@@ -8,6 +8,10 @@ import Image from "next/image";
 import { useState } from "react";
 import Markdown from "react-markdown";
 
+function isExternalHref(href?: string) {
+  return Boolean(href && /^https?:\/\//.test(href));
+}
+
 function ProjectImage({ src, alt }: { src: string; alt: string }) {
   const [imageError, setImageError] = useState(false);
 
@@ -66,8 +70,8 @@ export function ProjectCard({
       <div className="relative h-48 w-full shrink-0">
         <Link
           href={href || "#"}
-          target="_blank"
-          rel="noopener noreferrer"
+          target={isExternalHref(href) ? "_blank" : undefined}
+          rel={isExternalHref(href) ? "noopener noreferrer" : undefined}
           className="block"
         >
           {video ? (
@@ -91,8 +95,8 @@ export function ProjectCard({
               <Link
                 href={link.href}
                 key={idx}
-                target="_blank"
-                rel="noopener noreferrer"
+                target={isExternalHref(link.href) ? "_blank" : undefined}
+                rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
                 onClick={(e) => e.stopPropagation()}
               >
                 <Badge
@@ -115,8 +119,8 @@ export function ProjectCard({
           </div>
           <Link
             href={href || "#"}
-            target="_blank"
-            rel="noopener noreferrer"
+            target={isExternalHref(href) ? "_blank" : undefined}
+            rel={isExternalHref(href) ? "noopener noreferrer" : undefined}
             className="text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
             aria-label={`Open ${title}`}
           >
