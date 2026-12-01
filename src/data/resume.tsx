@@ -4,7 +4,7 @@ import { HomeIcon, NotebookIcon } from "lucide-react";
 export const DATA = {
   name: "Amal Raj K V",
   initials: "AK",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://github.com/RexSixT9",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.r6t9.space",
   location: "Kannur, Kerala, India",
   locationLink:
     "https://www.google.com/maps/search/?api=1&query=Kannur,+Kerala,+India",
