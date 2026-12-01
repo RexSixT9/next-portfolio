@@ -21,7 +21,7 @@ function ProjectImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       fill
       sizes="(max-width: 640px) 100vw, 50vw"
-      className="w-full h-48 object-cover"
+      className="object-cover"
       onError={() => setImageError(true)}
     />
   );
@@ -63,7 +63,7 @@ export function ProjectCard({
         className
       )}
     >
-      <div className="relative shrink-0">
+      <div className="relative h-48 w-full shrink-0">
         <Link
           href={href || "#"}
           target="_blank"
