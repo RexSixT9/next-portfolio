@@ -45,7 +45,7 @@ export async function generateMetadata({
   } = post;
 
   return {
-    title,
+    title: { absolute: title },
     description,
     authors: [{ name: DATA.name, url: DATA.url }],
     alternates: {
