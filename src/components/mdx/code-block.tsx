@@ -3,7 +3,6 @@
 import { useState, useRef, useEffect, type ComponentProps } from "react";
 import { Copy, Check } from "lucide-react";
 import { Button } from "../ui/button";
-import { codeToHtml } from "shiki/bundle/web";
 import { cn } from "@/lib/utils";
 
 type CodeBlockProps = ComponentProps<"pre">;
@@ -33,14 +32,18 @@ export function CodeBlock({ children, ...props }: CodeBlockProps) {
     const nextTitle = codeEl.getAttribute("data-title");
     const nextClassName = codeEl.className || "";
 
-    void codeToHtml(codeText, {
-      lang: lang as any,
-      themes: {
-        light: "github-light",
-        dark: "github-dark",
-      },
-      defaultColor: false,
-    })
+    void (async () => {
+      // Loaded on demand so posts without code blocks never pay for Shiki.
+      const { codeToHtml } = await import("shiki/bundle/web");
+      return codeToHtml(codeText, {
+        lang: lang as any,
+        themes: {
+          light: "github-light",
+          dark: "github-dark",
+        },
+        defaultColor: false,
+      });
+    })()
       .then((html) => {
         const parser = new DOMParser();
         const doc = parser.parseFromString(html, "text/html");
