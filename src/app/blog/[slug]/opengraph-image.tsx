@@ -2,8 +2,7 @@
 import { ImageResponse } from "next/og";
 import { allPosts } from "content-collections";
 import { DATA } from "@/data/resume";
-
-export const runtime = "edge";
+import { getOgAvatarDataUrl, getOgFontData } from "@/lib/og-image-assets";
 
 export const alt = "Blog Post";
 export const size = {
@@ -11,43 +10,6 @@ export const size = {
     height: 630,
 };
 export const contentType = "image/png";
-
-const getFontData = async () => {
-    try {
-        const [cabinetGrotesk, clashDisplay] = await Promise.all([
-            fetch(
-                new URL(
-                    "../../../../public/fonts/CabinetGrotesk-Medium.ttf",
-                    import.meta.url
-                )
-            ).then((res) => res.arrayBuffer()),
-            fetch(
-                new URL(
-                    "../../../../public/fonts/ClashDisplay-Semibold.ttf",
-                    import.meta.url
-                )
-            ).then((res) => res.arrayBuffer()),
-        ]);
-        return { cabinetGrotesk, clashDisplay };
-    } catch (error) {
-        console.error("Failed to load fonts:", error);
-        return null;
-    }
-};
-
-const getAvatarDataUrl = async () => {
-    if (!DATA.avatarUrl) return undefined;
-    try {
-        const res = await fetch(new URL("../../../../public/me.jpg", import.meta.url));
-        const bytes = new Uint8Array(await res.arrayBuffer());
-        let binary = "";
-        for (const byte of bytes) binary += String.fromCharCode(byte);
-        return `data:image/jpeg;base64,${btoa(binary)}`;
-    } catch (error) {
-        console.error("Failed to load avatar:", error);
-        return undefined;
-    }
-};
 
 const styles = {
     outerWrapper: {
@@ -84,7 +46,6 @@ const styles = {
         left: "40px",
         display: "flex",
         alignItems: "center",
-        zIndex: "2",
     },
     mainContainer: {
         display: "flex",
@@ -94,7 +55,6 @@ const styles = {
         height: "100%",
         width: "100%",
         position: "relative",
-        zIndex: "1",
     },
     image: {
         width: "140px",
@@ -140,10 +100,10 @@ export default async function Image({
     params: Promise<{ slug: string }>;
 }) {
     try {
-        const fontData = await getFontData();
+        const fontData = await getOgFontData();
         const { slug } = await params;
         const post = allPosts.find((p) => p._meta.path.replace(/\.mdx$/, "") === slug);
-        const imageUrl = await getAvatarDataUrl();
+        const imageUrl = await getOgAvatarDataUrl(DATA.avatarUrl);
 
         if (!post) {
             return new ImageResponse(
