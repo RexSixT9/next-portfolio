@@ -106,6 +106,13 @@ const websiteSchema = {
   },
 };
 
+const THEME_STORAGE_KEY = "theme";
+const DEFAULT_THEME = "light";
+
+// Applies the stored theme before first paint. next-themes handles subsequent
+// changes, but its own script is inert here to avoid React 19 hoisting it.
+const themeScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})()`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -113,6 +120,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body
         className={cn(
           "min-h-screen bg-background font-sans antialiased relative",
@@ -137,7 +147,11 @@ export default function RootLayout({
             __html: JSON.stringify(websiteSchema).replace(/</g, "\\u003c"),
           }}
         />
-        <ThemeProvider attribute="class" defaultTheme="light">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme={DEFAULT_THEME}
+          storageKey={THEME_STORAGE_KEY}
+        >
           <TooltipProvider delayDuration={0}>
             <div className="absolute inset-0 top-0 left-0 right-0 h-[100px] overflow-hidden z-0">
               <FlickeringGrid

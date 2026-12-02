@@ -10,7 +10,8 @@ export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
       // React 19 warns about inline <script> elements rendered inside components,
       // and hoists them in a way that breaks hydration. next-themes injects its
       // no-flash theme script this way. Using a non-JS type keeps the script as a
-      // normal element so server and client markup match. See:
+      // normal element so server and client markup match. The real no-flash
+      // script is in app/layout.tsx. See:
       // https://github.com/pacocoursey/next-themes/issues/387
       scriptProps={{ type: "application/json" }}
     >
