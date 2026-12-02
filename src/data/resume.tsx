@@ -5,9 +5,9 @@ export const DATA = {
   name: "Amal Raj K V",
   initials: "AK",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.r6t9.space",
-  location: "Kannur, Kerala, India",
+  location: "Kochi, Kerala, India",
   locationLink:
-    "https://www.google.com/maps/search/?api=1&query=Kannur,+Kerala,+India",
+    "https://www.google.com/maps/search/?api=1&query=Kochi,+Kerala,+India",
   description:
     "Software Developer building web and mobile apps with React, Next.js and React Native. I like turning ideas into things people can actually use.",
   summary:
@@ -41,7 +41,7 @@ export const DATA = {
     { href: "/blog", icon: NotebookIcon, label: "Blog" },
   ],
   contact: {
-    email: "amalrajkv365@gmail.com",
+    email: "amalrxj@protonmail.com",
     tel: "+91 6238795470",
     social: {
       GitHub: {
@@ -58,7 +58,7 @@ export const DATA = {
       },
       email: {
         name: "Send Email",
-        url: "mailto:amalrajkv365@gmail.com",
+        url: "mailto:amalrxj@protonmail.com",
         icon: Icons.email,
         navbar: false,
       },

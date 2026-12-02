@@ -49,11 +49,14 @@ Then open [http://localhost:3000](http://localhost:3000).
 Local images live under `public/`:
 
 - Avatar: `public/me.jpg`
+- Brand logos: `public/brand/`
 - Project screenshots: `public/projects/`
 - Education logos: `public/education/`
 - Skill logos: `public/skills/`
 
-To change them, replace the files or update the matching paths in `src/data/resume.tsx`.
+Favicons and app icons live at the root of `public/`. The light and dark variants are selected through the `icons` metadata in `src/app/layout.tsx`, and the PWA icons come from `src/app/manifest.ts`.
+
+To change the avatar, screenshots, education logos or skill logos, replace the files or update the matching paths in `src/data/resume.tsx`.
 
 ## License
 

@@ -1,10 +1,13 @@
 import Navbar from "@/components/navbar";
+import { ThemeFavicon } from "@/components/theme-favicon";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DATA } from "@/data/resume";
 import { cn } from "@/lib/utils";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Image from "next/image";
+import Link from "next/link";
 import "./globals.css";
 import { FlickeringGrid } from "@/components/magicui/flickering-grid";
 
@@ -34,6 +37,45 @@ export const metadata: Metadata = {
   authors: [{ name: DATA.name, url: DATA.url }],
   creator: DATA.name,
   publisher: DATA.name,
+  icons: {
+    icon: [
+      {
+        url: "/favicon-light.svg",
+        type: "image/svg+xml",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/favicon-dark.svg",
+        type: "image/svg+xml",
+        media: "(prefers-color-scheme: dark)",
+      },
+      {
+        url: "/favicon-light.ico",
+        sizes: "any",
+        type: "image/x-icon",
+        media: "(prefers-color-scheme: light)",
+      },
+      {
+        url: "/favicon-dark.ico",
+        sizes: "any",
+        type: "image/x-icon",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+    apple: [
+      {
+        url: "/apple-touch-icon-light.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+      {
+        url: "/apple-touch-icon-dark.png",
+        sizes: "180x180",
+        type: "image/png",
+        media: "(prefers-color-scheme: dark)",
+      },
+    ],
+  },
   openGraph: {
     title: `${DATA.name} — Software Developer`,
     description: DATA.description,
@@ -65,6 +107,14 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+
 const personSchema = {
   "@context": "https://schema.org",
   "@type": "Person",
@@ -77,7 +127,7 @@ const personSchema = {
   email: `mailto:${DATA.contact.email}`,
   address: {
     "@type": "PostalAddress",
-    addressLocality: "Kannur",
+    addressLocality: "Kochi",
     addressRegion: "Kerala",
     addressCountry: "IN",
   },
@@ -111,7 +161,7 @@ const DEFAULT_THEME = "light";
 
 // Applies the stored theme before first paint. next-themes handles subsequent
 // changes, but its own script is inert here to avoid React 19 hoisting it.
-const themeScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})()`;
+const themeScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";var l=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<l.length;i++){var h=l[i].getAttribute("href")||"";if(h.indexOf("favicon-dark")>-1)l[i].media=d?"all":"not all";else if(h.indexOf("favicon-light")>-1)l[i].media=d?"not all":"all"}}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -152,6 +202,7 @@ export default function RootLayout({
           defaultTheme={DEFAULT_THEME}
           storageKey={THEME_STORAGE_KEY}
         >
+          <ThemeFavicon />
           <TooltipProvider delayDuration={0}>
             <div className="absolute inset-0 top-0 left-0 right-0 h-[100px] overflow-hidden z-0">
               <FlickeringGrid
@@ -165,6 +216,30 @@ export default function RootLayout({
               />
             </div>
             <div className="relative z-10 max-w-2xl mx-auto py-12 pb-24 sm:py-24 px-6">
+              <header className="mb-10 flex h-8 items-center">
+                <Link
+                  href="/"
+                  aria-label={`${DATA.name} — home`}
+                  className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <Image
+                    src="/brand/logo-light.png"
+                    alt=""
+                    width={1558}
+                    height={512}
+                    sizes="98px"
+                    className="h-8 w-auto dark:hidden"
+                  />
+                  <Image
+                    src="/brand/logo-dark.png"
+                    alt=""
+                    width={1558}
+                    height={512}
+                    sizes="98px"
+                    className="hidden h-8 w-auto dark:block"
+                  />
+                </Link>
+              </header>
               {children}
             </div>
             <Navbar />

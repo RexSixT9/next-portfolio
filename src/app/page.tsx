@@ -28,19 +28,13 @@ const FAQS = [
       "Amal Raj K V is a software developer who builds web and mobile applications with React, Next.js and React Native. He graduated with a B.Sc. in Computer Science in 2026 and is looking for a software developer role.",
   },
   {
-    question: "What is DealDrop?",
-    answer:
-      "DealDrop is a price-tracking web app that watches product URLs, charts price history and emails you when a price drops. It is built with Next.js, Supabase, Firecrawl and Resend, and is live at deals.r6t9.space.",
-  },
-  {
     question: "Which technologies does he work with?",
     answer:
       "He works with JavaScript, TypeScript, React, Next.js, React Native, Node.js and Express, with PostgreSQL, Supabase and MongoDB for data. He also uses Tailwind CSS, Git and Vercel, and has integrated the ChatGPT and Claude APIs.",
   },
   {
     question: "How can I get in touch?",
-    answer:
-      "Email amalrajkv365@gmail.com or connect on LinkedIn at linkedin.com/in/amalrxj. He is based in Kannur, Kerala, India.",
+    answer: `Email ${DATA.contact.email} or connect on LinkedIn at linkedin.com/in/amalrxj. He is based in ${DATA.location}.`,
   },
 ];
 
