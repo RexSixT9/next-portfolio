@@ -1,9 +1,9 @@
 # Amal Raj K V
 **Software Developer Intern | Web and Mobile Application Development**
 
-- Location: Kannur, Kerala, India
+- Location: Kochi, Kerala, India
 - Phone: +91 6238795470
-- Email: amalrajkv365@gmail.com
+- Email: amalrxj@protonmail.com
 - GitHub: [github.com/RexSixT9](https://github.com/RexSixT9)
 - LinkedIn: [linkedin.com/in/amalrxj](https://linkedin.com/in/amalrxj)
 

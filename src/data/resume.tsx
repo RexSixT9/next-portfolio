@@ -5,13 +5,13 @@ export const DATA = {
   name: "Amal Raj K V",
   initials: "AK",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.r6t9.space",
-  location: "Kannur, Kerala, India",
+  location: "Kochi, Kerala, India",
   locationLink:
-    "https://www.google.com/maps/search/?api=1&query=Kannur,+Kerala,+India",
+    "https://www.google.com/maps/search/?api=1&query=Kochi,+Kerala,+India",
   description:
     "Software Developer building web and mobile apps with React, Next.js and React Native. I like turning ideas into things people can actually use.",
   summary:
-    "I'm a Computer Science graduate (B.Sc., 2026) building web and mobile apps and looking for a Software Developer role. My GitHub is where I learn in public — full-stack web and mobile apps, Go tooling, and machine-learning experiments.\n\nI work with React, Next.js, React Native, TypeScript, REST APIs and databases, and enjoy the whole loop from interface to backend. I'm especially interested in AI-powered applications and tools like the ChatGPT and Claude APIs.",
+    "I'm Amal Raj K V, a Computer Science graduate (B.Sc., 2026) based in Kochi and building web and mobile apps. I'm looking for a software developer role where I can ship useful products and keep learning fast.\n\nMy GitHub is where I learn in public — full-stack web and mobile apps, Go tooling, and machine-learning experiments. I work with React, Next.js, React Native, TypeScript, REST APIs and databases, and enjoy the whole loop from interface to backend. I'm especially interested in AI-powered applications and tools like the ChatGPT and Claude APIs.",
   avatarUrl: "/me.jpg",
   skills: [
     { name: "JavaScript", logo: "/skills/javascript.svg" },
@@ -31,9 +31,15 @@ export const DATA = {
     { name: "PostgreSQL", logo: "/skills/postgresql.svg" },
     { name: "Supabase", logo: "/skills/supabase.svg" },
     { name: "MongoDB", logo: "/skills/mongodb.svg" },
+    { name: "Prisma", logo: "/skills/prisma.svg" },
+    { name: "Firebase", logo: "/skills/firebase.svg" },
+    { name: "Docker", logo: "/skills/docker.svg" },
+    { name: "Linux", logo: "/skills/linux.svg" },
+    { name: "Cloudinary", logo: "/skills/cloudinary.svg" },
     { name: "Git", logo: "/skills/git.svg" },
     { name: "GitHub", logo: "/skills/github.svg" },
     { name: "Vercel", logo: "/skills/vercel.svg" },
+    { name: "Figma", logo: "/skills/figma.svg" },
     { name: "AI Integration", logo: "/skills/ai-integration.svg" },
   ],
   navbar: [
@@ -41,7 +47,7 @@ export const DATA = {
     { href: "/blog", icon: NotebookIcon, label: "Blog" },
   ],
   contact: {
-    email: "amalrajkv365@gmail.com",
+    email: "amalrxj@protonmail.com",
     tel: "+91 6238795470",
     social: {
       GitHub: {
@@ -58,7 +64,7 @@ export const DATA = {
       },
       email: {
         name: "Send Email",
-        url: "mailto:amalrajkv365@gmail.com",
+        url: "mailto:amalrxj@protonmail.com",
         icon: Icons.email,
         navbar: false,
       },

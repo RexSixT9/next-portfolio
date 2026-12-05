@@ -49,11 +49,13 @@ Then open [http://localhost:3000](http://localhost:3000).
 Local images live under `public/`:
 
 - Avatar: `public/me.jpg`
+- Brand logos: `public/brand/` (theme-aware horizontal logo used in the header)
+- Favicons/app icons: root of `public/` (light/dark favicon variants, Apple touch icon, PWA icons)
 - Project screenshots: `public/projects/`
 - Education logos: `public/education/`
 - Skill logos: `public/skills/`
 
-To change them, replace the files or update the matching paths in `src/data/resume.tsx`.
+Favicon and theme-color metadata are configured in `src/app/layout.tsx`; PWA icons are configured in `src/app/manifest.ts`. To change content images, replace files or update paths in `src/data/resume.tsx`.
 
 ## License
 
