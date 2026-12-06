@@ -101,7 +101,7 @@ export function ProjectCard({
                 className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Badge
-                  className="flex min-h-10 items-center gap-2 rounded-md bg-black/80 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-black/90"
+                  className="flex min-h-8 items-center gap-1.5 rounded-md bg-black/80 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm hover:bg-black/90"
                   variant="default"
                 >
                   {link.icon}
