@@ -78,7 +78,7 @@ export default function Page() {
                 text="Hi, I'm Amal."
               />
               <BlurFadeText
-                className="max-w-[560px] text-base leading-relaxed text-muted-foreground md:text-lg"
+                className="max-w-140 text-base leading-relaxed text-muted-foreground md:text-lg"
                 delay={BLUR_FADE_DELAY * 2}
                 text={DATA.description}
               />
