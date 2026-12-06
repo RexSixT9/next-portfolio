@@ -1,0 +1,193 @@
+---
+title: "Scheduled price checks in Next.js without duplicate alerts"
+publishedAt: "2026-11-05"
+updatedAt: "2026-11-05"
+author: "Amal Raj K V"
+summary: "How I handled cron-triggered price checks in DealDrop: idempotent runs, snapshot history, alert transitions, and safe retries in a Next.js App Router API route."
+image: "/projects/dealdrop.png"
+---
+
+DealDrop checks product prices on a schedule. That sounds simple until the job runs twice, a provider times out, or the same price drop gets detected on every run. This post covers the pattern I used to keep scheduled checks reliable.
+
+**Project reference:** [DealDrop repo](https://github.com/RexSixT9/dealdrop) (created April 2026, active through November 2026) and live app at [deals.r6t9.space](https://deals.r6t9.space).
+
+## The real problem
+
+A price-check job is not just “fetch price and send email”. In production it has to survive:
+
+- cron retries and duplicate invocations;
+- one bad product URL breaking the whole batch;
+- scraping failures and missing price values;
+- price staying below target for days (which should not mean daily spam);
+- partial failures after a snapshot is saved but before email state is updated.
+
+The goal I designed for was: **rerunning the job should settle the system into the same correct state**.
+
+## The shape of the job
+
+The checker is a Next.js App Router route handler triggered by cron. Each run does the same high-level work:
+
+1. Verify the request is authorized (cron secret).
+2. Load active tracked products.
+3. Fetch the current product page/price.
+4. Store a price snapshot.
+5. Compare the new price with the user’s alert condition.
+6. Send an email only when a *new* drop should notify the user.
+
+```ts
+// app/api/cron/check-prices/route.ts (simplified shape)
+import { NextResponse } from "next/server";
+
+export async function GET(request: Request) {
+  const authHeader = request.headers.get("authorization");
+  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const items = await getActiveTrackedItems();
+  let checked = 0;
+  let alerted = 0;
+  let failed = 0;
+
+  for (const item of items) {
+    try {
+      await processTrackedItem(item);
+      checked += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("price-check failed", { productId: item.id, error });
+    }
+  }
+
+  return NextResponse.json({ checked, alerted, failed });
+}
+```
+
+Returning a summary makes cron logs useful. When something goes wrong, I can see whether it was a total failure or a few bad products.
+
+## 1) Idempotency first
+
+Idempotent means running the same job again doesn’t create bad side effects.
+
+What I aimed for:
+
+- **Isolated per-product processing** so one bad URL doesn’t block the rest.
+- **Snapshots as records** instead of overwriting one “current price” field.
+- **Alert state recorded after send** so the next run knows it already notified.
+- **Safe retries**: duplicate cron runs may re-check, but they should not resend the same alert.
+
+A practical pattern is to give each check a natural dedupe boundary. For example, a product can be considered “already checked for this window” using a timestamp/slot check before doing heavy work.
+
+```ts
+function wasCheckedRecently(lastCheckedAt: string | null, windowMinutes: number) {
+  if (!lastCheckedAt) return false;
+  const diffMs = Date.now() - new Date(lastCheckedAt).getTime();
+  return diffMs < windowMinutes * 60 * 1000;
+}
+```
+
+This is not a distributed lock, but for a small cron job it prevents obvious duplicate work when a trigger fires twice close together.
+
+## 2) Store history as snapshots
+
+The chart needs history, so every successful check writes a price snapshot (product id, price, currency, checked-at time).
+
+```sql
+-- conceptual shape
+create table price_snapshots (
+  id bigint generated always as identity primary key,
+  tracked_product_id uuid not null references tracked_products(id) on delete cascade,
+  price numeric not null,
+  currency text,
+  checked_at timestamptz not null default now()
+);
+```
+
+Why snapshots instead of updating one row:
+
+- the UI can render a real price-history chart;
+- debugging is easier (“what did we see at 2:00 PM?”);
+- alert logic can compare against previous values;
+- bad writes are easier to detect.
+
+I also avoided saving invalid parses. A missing selector or changed page layout should produce a failed check, not a fake price of 0.
+
+## 3) Prevent duplicate alerts with a transition
+
+The annoying failure mode is not “no email” — it’s five emails for the same drop.
+
+The guard is to notify on a **transition**, not on a **state**.
+
+- State: “price is below target” (can stay true for days).
+- Transition: “price just crossed below target and we haven’t notified for this drop”.
+
+```ts
+type AlertInput = {
+  currentPrice: number;
+  targetPrice: number | null;
+  lastNotifiedPrice: number | null;
+  lastNotifiedAt: string | null;
+};
+
+export function shouldSendDropAlert(item: AlertInput) {
+  if (item.targetPrice == null) return false;
+
+  const belowTarget = item.currentPrice <= item.targetPrice;
+  const isSameNotifiedPrice = item.lastNotifiedPrice === item.currentPrice;
+  const cooldownPassed =
+    !item.lastNotifiedAt ||
+    Date.now() - new Date(item.lastNotifiedAt).getTime() > 24 * 60 * 60 * 1000;
+
+  return belowTarget && (!isSameNotifiedPrice || cooldownPassed);
+}
+```
+
+After a successful email send, persist alert state:
+
+```ts
+await markAlertSent({
+  trackedProductId: item.id,
+  notifiedPrice: currentPrice,
+  notifiedAt: new Date().toISOString(),
+});
+```
+
+This makes the next run deterministic. If the price is unchanged, no alert. If it drops further, you can choose to notify again (new transition) based on product rules.
+
+## 4) Handle scraping failures safely
+
+Price extraction is the messiest part. Product pages change markup, show different currencies, lazy-load prices, or block requests.
+
+Guards I used:
+
+- validate numeric price before saving;
+- normalize currency/format where possible;
+- keep the previous good snapshot as last known value;
+- mark check as failed with context (product id/URL/error type);
+- never log secrets or full sensitive payloads.
+
+```ts
+function parsePrice(raw: string | number | null | undefined) {
+  if (raw == null) return null;
+  const value = typeof raw === "number" ? raw : Number(raw.replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+```
+
+## 5) Operational details that mattered
+
+- **Cron auth:** reject unauthorized calls to the route.
+- **Batch limits:** process in manageable chunks if the product count grows.
+- **Timeout awareness:** one slow scrape should not consume the whole run.
+- **Observability:** log counts and per-item failures.
+- **Manual trigger:** useful in development to test the full path.
+
+## What I'd improve next
+
+- A per-product “last checked” and “last error” field in the UI.
+- Queue-based processing for larger scale.
+- Stronger dedupe keys per scheduled window.
+- Metrics/alerts for cron duration and failure rate.
+
+The takeaway: background jobs are where product trust is won or lost. If a tracker sends noisy emails or misses changes, users stop trusting it. Idempotency and alert transitions fixed most of that for DealDrop.

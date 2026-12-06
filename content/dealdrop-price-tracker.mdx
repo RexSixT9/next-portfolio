@@ -1,7 +1,7 @@
 ---
 title: "DealDrop: a price tracker that watches so you don't have to"
-publishedAt: "2026-11-20"
-updatedAt: "2026-11-20"
+publishedAt: "2026-11-16"
+updatedAt: "2026-11-16"
 author: "Amal Raj K V"
 summary: "How I built and shipped DealDrop — a small Next.js app that tracks product prices, charts their history, and emails you when they drop."
 image: "/projects/dealdrop.png"
@@ -13,7 +13,7 @@ I got tired of opening twenty tabs just to check whether something had gone on s
 
 ## The idea
 
-Most price trackers are either bloated or ask you to install something. I wanted the opposite — a single page where you paste a link, see the current price and its history, and get an email when it drops below what you're willing to pay.
+Most price trackers are either bloated or ask you to install something. I wanted the opposite - a single page where you paste a link, see the current price and its history, and get an email when it drops below what you're willing to pay.
 
 So the whole product is three actions: **add a link**, **watch the chart**, **get an alert**.
 
@@ -40,10 +40,14 @@ So the whole product is three actions: **add a link**, **watch the chart**, **ge
 
 ## What I learned
 
-The hardest part wasn't the UI — it was the messy middle. Product pages change their markup constantly, so the scraper needed sensible fallbacks. Scheduled jobs needed to be idempotent so a retry wouldn't double-count a price. And auth needed to feel invisible while still keeping each watchlist private.
+The hardest part wasn't the UI - it was the messy middle. Product pages change their markup constantly, so the scraper needed sensible fallbacks. Scheduled jobs needed to be idempotent so a retry wouldn't double-count a price. And auth needed to feel invisible while still keeping each watchlist private.
 
 Building this end to end taught me more about shipping than any tutorial did: deploying a real URL, wiring environment variables, watching logs, and fixing the small things that only show up once other people use it.
 
 ## Try it
+
+**Repo:** [github.com/RexSixT9/dealdrop](https://github.com/RexSixT9/dealdrop)  
+**Live:** [deals.r6t9.space](https://deals.r6t9.space)  
+**Timeline:** created 2026-04-26, major updates through 2026-11-05.
 
 DealDrop is live at [deals.r6t9.space](https://deals.r6t9.space), and the code is on [GitHub](https://github.com/RexSixT9/dealdrop). Feedback and bug reports are welcome.

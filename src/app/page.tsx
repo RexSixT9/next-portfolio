@@ -23,18 +23,18 @@ const BLUR_FADE_DELAY = 0.04;
 
 const FAQS = [
   {
-    question: "What does Amal Raj K V do?",
+    question: "What do you do?",
     answer:
-      "Amal Raj K V is a software developer who builds web and mobile applications with React, Next.js and React Native. He graduated with a B.Sc. in Computer Science in 2026 and is looking for a software developer role.",
+      "I'm a software developer who builds web and mobile applications with React, Next.js, and React Native. I graduated with a B.Sc. in Computer Science in 2026 and I'm currently looking for a software developer role.",
   },
   {
-    question: "Which technologies does he work with?",
+    question: "Which technologies do you work with?",
     answer:
-      "He works with JavaScript, TypeScript, React, Next.js, React Native, Node.js and Express, with PostgreSQL, Supabase and MongoDB for data. He also uses Tailwind CSS, Git and Vercel, and has integrated the ChatGPT and Claude APIs.",
+      "I work with JavaScript, TypeScript, React, Next.js, React Native, Node.js, and Express, with PostgreSQL, Supabase, and MongoDB for data. I also use Tailwind CSS, Git, Docker, and Vercel, and I've integrated APIs like OpenAI and Claude.",
   },
   {
     question: "How can I get in touch?",
-    answer: `Email ${DATA.contact.email} or connect on LinkedIn at linkedin.com/in/amalrxj. He is based in ${DATA.location}.`,
+    answer: `Email ${DATA.contact.email} or connect on LinkedIn at linkedin.com/in/amalrxj. I'm currently based in ${DATA.location} for job and internship opportunities.`,
   },
 ];
 
@@ -62,29 +62,44 @@ export default function Page() {
       <section id="hero">
         <div className="mx-auto w-full max-w-2xl space-y-8">
           <div className="gap-2 gap-y-6 flex flex-col md:flex-row justify-between">
-            <div className="gap-2 flex flex-col order-2 md:order-1">
+            <div className="order-2 flex flex-col gap-3 md:order-1">
+              <BlurFadeText
+                as="p"
+                delay={BLUR_FADE_DELAY}
+                className="text-xs font-semibold tracking-[0.22em] text-muted-foreground uppercase"
+                yOffset={8}
+                text="Software Developer"
+              />
               <BlurFadeText
                 as="h1"
-                delay={BLUR_FADE_DELAY}
-                className="text-3xl font-semibold tracking-tighter sm:text-4xl lg:text-5xl"
+                delay={BLUR_FADE_DELAY * 1.5}
+                className="text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
                 yOffset={8}
-                text={`Hi, I'm ${DATA.name}`}
+                text="Hi, I'm Amal."
               />
               <BlurFadeText
-                className="text-muted-foreground max-w-[600px] md:text-lg lg:text-xl"
-                delay={BLUR_FADE_DELAY}
+                className="max-w-[560px] text-base leading-relaxed text-muted-foreground md:text-lg"
+                delay={BLUR_FADE_DELAY * 2}
                 text={DATA.description}
               />
+              <BlurFade delay={BLUR_FADE_DELAY * 2.5}>
+                <p className="text-sm text-muted-foreground/90">
+                  Based in{" "}
+                  <span className="font-medium text-foreground">{DATA.location}</span>
+                  {" "}· open to software developer roles & internships
+                </p>
+              </BlurFade>
             </div>
             <BlurFade delay={BLUR_FADE_DELAY} className="order-1 md:order-2">
               <Avatar className="size-24 md:size-32 border rounded-full shadow-lg ring-4 ring-muted">
                 <Image
                   src={DATA.avatarUrl}
                   alt={DATA.name}
-                  width={96}
-                  height={96}
+                  width={128}
+                  height={128}
+                  sizes="(max-width: 768px) 96px, 128px"
                   priority
-                  className="size-24 md:size-32 rounded-full"
+                  className="aspect-square h-auto w-24 rounded-full object-cover md:w-32"
                 />
                 <AvatarFallback>{DATA.initials}</AvatarFallback>
               </Avatar>
@@ -99,9 +114,7 @@ export default function Page() {
           </BlurFade>
           <BlurFade delay={BLUR_FADE_DELAY * 4}>
             <div className="prose max-w-full text-pretty font-sans leading-relaxed text-muted-foreground dark:prose-invert">
-              <Markdown>
-                {DATA.summary}
-              </Markdown>
+              <Markdown>{DATA.summary}</Markdown>
             </div>
           </BlurFade>
         </div>
@@ -130,7 +143,8 @@ export default function Page() {
                         alt={education.school}
                         width={40}
                         height={40}
-                        className="size-8 md:size-10 p-1 border rounded-full shadow ring-2 ring-border overflow-hidden object-contain flex-none"
+                        sizes="40px"
+                        className="aspect-square h-auto w-8 md:w-10 p-1 border rounded-full shadow ring-2 ring-border overflow-hidden object-contain flex-none"
                       />
                     ) : (
                       <div className="size-8 md:size-10 p-1 border rounded-full shadow ring-2 ring-border bg-muted flex-none" />
@@ -170,9 +184,10 @@ export default function Page() {
                     src={skill.logo}
                     alt=""
                     aria-hidden
-                    width={24}
-                    height={24}
-                    className="size-4 rounded overflow-hidden object-contain"
+                    width={16}
+                    height={16}
+                    sizes="16px"
+                    className="aspect-square h-auto w-4 rounded overflow-hidden object-contain"
                   />
                   <span className="text-foreground text-sm font-medium">{skill.name}</span>
                 </div>

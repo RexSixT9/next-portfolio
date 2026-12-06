@@ -40,16 +40,6 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/favicon-light.svg",
-        type: "image/svg+xml",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/favicon-dark.svg",
-        type: "image/svg+xml",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
         url: "/favicon-light.ico",
         sizes: "any",
         type: "image/x-icon",
@@ -62,19 +52,7 @@ export const metadata: Metadata = {
         media: "(prefers-color-scheme: dark)",
       },
     ],
-    apple: [
-      {
-        url: "/apple-touch-icon-light.png",
-        sizes: "180x180",
-        type: "image/png",
-      },
-      {
-        url: "/apple-touch-icon-dark.png",
-        sizes: "180x180",
-        type: "image/png",
-        media: "(prefers-color-scheme: dark)",
-      },
-    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: `${DATA.name} — Software Developer`,
@@ -219,7 +197,7 @@ export default function RootLayout({
               <header className="mb-10 flex h-8 items-center">
                 <Link
                   href="/"
-                  aria-label={`${DATA.name} — home`}
+                  aria-label={`${DATA.name} home`}
                   className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 >
                   <Image

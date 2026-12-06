@@ -1,0 +1,131 @@
+---
+title: "What I learned building a hybrid book recommender with LightGCN"
+publishedAt: "2026-06-10"
+updatedAt: "2026-06-10"
+author: "Amal Raj K V"
+summary: "Notes from my book recommendation research: combining LightGCN collaborative signals with book metadata, and evaluating results with Precision@K, Recall@K, and NDCG@K."
+image: "/projects/dealdrop.png"
+---
+
+For my academic/research work, I explored a hybrid book recommendation system. The goal was to improve recommendations by combining collaborative filtering signals (how users interact with books) with book metadata.
+
+**Project reference:** research project listed in my portfolio (Book Recommendation System, Python/PyTorch/LightGCN). GitHub profile: [github.com/RexSixT9](https://github.com/RexSixT9).
+
+## The problem
+
+Book recommendation is a ranking problem: given a user, return the top K books they are most likely to engage with.
+
+Two common approaches:
+
+- **Collaborative filtering:** learns from user-item interactions (ratings/clicks/reads).
+- **Content-based:** uses item metadata (genre, author, tags, description).
+
+Each has limits. Collaborative filtering is powerful but can struggle with sparse interactions and cold-start items. Content-based methods can recommend similar items but may miss community behavior patterns.
+
+## Why LightGCN
+
+LightGCN is a graph-based collaborative filtering model. It builds a user-item interaction graph and learns embeddings by propagating signals over that graph.
+
+The key idea (simplified): users and books become vectors. If a user interacts with a book, their embeddings should become related. LightGCN propagates these signals through neighbors.
+
+```text
+User ---interacts---> Book ---interacts---> Other User ---interacts---> Candidate Book
+
+Embedding propagation smooths signals across this graph.
+```
+
+I chose LightGCN because it is a strong baseline for collaborative filtering and is conceptually clean compared with heavier GCN variants.
+
+## Why hybrid (LightGCN + metadata)
+
+Metadata gives content-side context that interaction-only models may miss.
+
+Examples:
+
+- a new book has little interaction history but clear genre/author metadata;
+- a user likes specific authors/themes;
+- interaction data is sparse for some users.
+
+The hybrid approach tries to balance:
+
+- **collaborative signal:** "users like you interacted with this"
+- **content signal:** "this book is similar in metadata to books you liked"
+
+A practical hybrid can combine scores:
+
+```text
+final_score(u, i) = alpha * cf_score(u, i) + (1 - alpha) * content_score(u, i)
+```
+
+The value of `alpha` is a tradeoff. Too much CF ignores metadata; too much content ignores community behavior.
+
+## Data and features (conceptual)
+
+Typical inputs:
+
+- interactions: user_id, book_id, rating/implicit feedback
+- metadata: title, author, genres/categories, description/tags
+
+A simple content representation can use TF-IDF over book text fields or categorical features for author/genre. The collaborative side uses the interaction graph.
+
+## Evaluation metrics
+
+Offline recommendation quality was measured with ranking metrics at K:
+
+### Precision@K
+Of the top K recommendations, how many were relevant?
+
+```text
+Precision@K = (# relevant items in top K) / K
+```
+
+### Recall@K
+Of all relevant items for the user, how many appeared in top K?
+
+```text
+Recall@K = (# relevant items in top K) / (# relevant items total)
+```
+
+### NDCG@K
+Rewards relevant items that appear higher in the ranking.
+
+```text
+NDCG@K = DCG@K / IDCG@K
+```
+
+Why use all three:
+
+- Precision@K tells you how clean the top list is.
+- Recall@K tells you coverage of relevant items.
+- NDCG@K tells you whether ordering is good.
+
+A model can improve one and degrade another.
+
+## Experiment lessons
+
+### 1. Data quality dominates
+Missing interactions, duplicate records, or inconsistent IDs hurt more than small model tweaks. Cleaning and splitting data correctly mattered first.
+
+### 2. Evaluation setup can lie
+If train/test splits leak information, metrics look better than reality. I had to be careful about how interactions were split per user.
+
+### 3. Hybrid is not automatically better
+Hybrid models help when metadata complements sparse interactions. If metadata is noisy or too generic, it can add confusion.
+
+### 4. Cold start needs special attention
+The most interesting cases were users/items with little history. That's where content features can help, but only if the features are meaningful.
+
+### 5. Explainability matters
+Even simple explanations improve trust:
+
+- "recommended because users with similar reading patterns liked this"
+- "recommended because it's similar in genre/author to books you liked"
+
+## What I'd improve next
+
+- better text features from descriptions (embeddings)
+- proper hyperparameter tuning for alpha/K/embedding size
+- online-style evaluation or user study
+- handling cold-start users with onboarding preferences
+
+This project gave me a better appreciation for ML evaluation discipline. The model is only half the work; the data and measurement choices decide whether the result means anything.

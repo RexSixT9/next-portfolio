@@ -5,15 +5,9 @@ import * as React from "react";
 
 function applyFaviconTheme(isDark: boolean) {
   document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((link) => {
-    const href = link.getAttribute("href");
-
-    if (!href) return;
-
-    if (href.includes("favicon-dark")) {
-      link.media = isDark ? "all" : "not all";
-    } else if (href.includes("favicon-light")) {
-      link.media = isDark ? "not all" : "all";
-    }
+    const href = link.getAttribute("href") || "";
+    if (href.includes("favicon-dark")) link.media = isDark ? "all" : "not all";
+    else if (href.includes("favicon-light")) link.media = isDark ? "not all" : "all";
   });
 }
 

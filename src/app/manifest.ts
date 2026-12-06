@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: `${DATA.name} — Software Developer`,
-    short_name: DATA.name,
+    name: DATA.name + " — Software Developer",
+    short_name: "Amal Raj",
     description: DATA.description,
     start_url: "/",
     display: "standalone",
@@ -12,24 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#ffffff",
     lang: "en",
     icons: [
-      {
-        src: "/icon-light-192.png",
-        sizes: "192x192",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: "/icon-light-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "any",
-      },
-      {
-        src: "/maskable-light-512.png",
-        sizes: "512x512",
-        type: "image/png",
-        purpose: "maskable",
-      },
+      { src: "/icon-light-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-light-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/maskable-light-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }
