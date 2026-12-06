@@ -1,13 +1,18 @@
 ---
 title: "Building role-based auth for a blog platform (reader, user, admin)"
-publishedAt: "2026-12-11"
-updatedAt: "2026-12-11"
+publishedAt: "2026-11-30"
+updatedAt: "2026-11-30"
 author: "Amal Raj K V"
 summary: "How I structured Columnly with reader/user/admin roles, JWT auth, protected routes, and an admin workflow for drafting and publishing posts."
 image: "/projects/columnly.png"
 ---
 
 Columnly was a full-stack blogging platform I built with a React + TypeScript frontend and an Express/MongoDB backend. The main product challenge wasn't just "users can log in" - it was that different people needed different permissions.
+
+**Project references (real repos):**
+- Frontend: [RexSixT9/columnly-frontend](https://github.com/RexSixT9/columnly-frontend) (created 2026-05-12, last pushed 2026-11-30)
+- API: [RexSixT9/columnly-api](https://github.com/RexSixT9/columnly-api) (created 2026-05-01, last pushed 2026-11-30)
+- Live frontend: [columnly-frontend.vercel.app](https://columnly-frontend.vercel.app)
 
 ## The roles
 
@@ -17,29 +22,71 @@ I kept the model small:
 - **User**: can sign in and access user-level features.
 - **Admin**: can create, edit, draft, publish, and manage posts.
 
-Small role systems are easier to reason about than permission matrices when the product is still young.
+Small role systems are easier to reason about than permission matrices when the product is still young. For a blog platform, this covered the real permissions without overengineering.
 
-## Auth flow
+## Data model
+
+The user record needs an explicit role. I also kept account status fields minimal but clear.
+
+```ts
+type UserRole = "reader" | "user" | "admin";
+
+interface User {
+  _id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: UserRole;
+  createdAt: string;
+}
+```
+
+For posts, status is just as important as role:
+
+```ts
+type PostStatus = "draft" | "published";
+
+interface Post {
+  _id: string;
+  title: string;
+  slug: string;
+  excerpt: string;
+  content: string; // rich text / markdown HTML
+  coverImage?: string;
+  status: PostStatus;
+  authorId: string;
+  publishedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+This makes authorization rules easy to express: admins can mutate posts; public readers can only read posts where `status === "published"`.
+
+## Auth flow (JWT)
 
 Authentication used JWTs. The flow was straightforward:
 
 1. User signs in with credentials.
-2. API validates credentials and returns a token.
-3. Client stores the token and sends it on protected requests.
+2. API validates credentials and returns an access token (and optionally refresh token).
+3. Client sends the token on protected requests.
 4. Middleware verifies the token and attaches the user identity/role to the request.
 
 ```ts
-// Express middleware shape
+// auth middleware (Express shape)
+import jwt from "jsonwebtoken";
+
 export function requireAuth(req, res, next) {
-  const token = req.headers.authorization?.replace("Bearer ", "");
+  const header = req.headers.authorization;
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return res.status(401).json({ message: "Unauthorized" });
 
   try {
-    const payload = verifyToken(token);
-    req.user = payload; // { id, role }
+    const payload = jwt.verify(token, process.env.JWT_ACCESS_SECRET!);
+    req.user = payload as { sub: string; role: "reader" | "user" | "admin" };
     next();
   } catch {
-    return res.status(401).json({ message: "Invalid token" });
+    return res.status(401).json({ message: "Invalid or expired token" });
   }
 }
 ```
@@ -47,19 +94,71 @@ export function requireAuth(req, res, next) {
 Then admin-only routes get an extra guard:
 
 ```ts
-export function requireAdmin(req, res, next) {
-  if (req.user?.role !== "admin") {
-    return res.status(403).json({ message: "Forbidden" });
-  }
-  next();
+export function requireRole(...roles: Array<"reader" | "user" | "admin">) {
+  return (req, res, next) => {
+    if (!req.user || !roles.includes(req.user.role)) {
+      return res.status(403).json({ message: "Forbidden" });
+    }
+    next();
+  };
 }
+
+// usage
+router.post("/admin/posts", requireAuth, requireRole("admin"), createPost);
+router.patch("/admin/posts/:id", requireAuth, requireRole("admin"), updatePost);
+router.delete("/admin/posts/:id", requireAuth, requireRole("admin"), deletePost);
 ```
 
-## Protecting the frontend too
+I prefer a small `requireRole(...roles)` helper over copy-pasting admin checks in every handler.
 
-Frontend route protection improves UX, but it is not security. I used it to redirect unauthenticated users away from admin screens and hide admin actions from normal users.
+## Public vs admin API rules
 
-The real enforcement stayed on the API. Every admin endpoint checked auth + role server-side, so a crafted request couldn't bypass the UI.
+This split is important:
+
+```text
+Public:
+  GET /posts            -> only published posts
+  GET /posts/:slug      -> only published post
+
+Admin:
+  GET /admin/posts      -> drafts + published
+  POST /admin/posts     -> create draft/published
+  PATCH /admin/posts/:id
+  DELETE /admin/posts/:id
+```
+
+The public endpoints should never return drafts. That rule belongs in the API query, not only in the frontend.
+
+```ts
+// public list
+const posts = await Post.find({ status: "published" })
+  .sort({ publishedAt: -1 })
+  .select("title slug excerpt coverImage publishedAt");
+
+// admin list
+const posts = await Post.find().sort({ updatedAt: -1 });
+```
+
+## Protecting the frontend too (but not trusting it)
+
+Frontend route protection improves UX, but it is not security. I used it to:
+
+- redirect unauthenticated users away from admin screens;
+- hide admin actions from normal users;
+- avoid flashing admin UI before auth state loads.
+
+But the real enforcement stayed on the API. Every admin endpoint checked auth + role server-side, so a crafted request couldn't bypass the UI.
+
+```tsx
+// React route guard shape
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== "admin") return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+```
 
 ## The admin content workflow
 
@@ -70,23 +169,33 @@ The admin dashboard supported the core publishing loop:
 - save as draft;
 - publish when ready.
 
-I treated **draft** vs **published** as explicit state. That avoids accidental publishing and makes the UI honest:
+I treated **draft** vs **published** as explicit state. That avoids accidental publishing and makes the UI honest.
 
 ```ts
-type Post = {
-  title: string;
-  content: string;
-  status: "draft" | "published";
-  publishedAt?: string;
-};
+async function publishPost(id: string) {
+  return Post.findByIdAndUpdate(
+    id,
+    { status: "published", publishedAt: new Date() },
+    { new: true }
+  );
+}
 ```
 
-Only published posts were exposed to public/read endpoints. Drafts remained visible to admins.
+For Cloudinary uploads, the API handled the upload/signature flow so credentials stayed server-side.
 
-## Tradeoffs and lessons
+## Security pitfalls I watched for
 
-- **JWTs are simple, but logout/rotation needs thought.** For a small project, short-lived tokens and clear auth boundaries were enough.
-- **Role checks should be centralized.** Repeating ad-hoc role logic in every handler is how bugs happen.
-- **UI guards are convenience; API guards are security.** I designed with that rule in mind.
+- **Only hiding buttons in UI.** If the API doesn't enforce roles, it's not protected.
+- **Not checking role on every admin endpoint.** One forgotten route is enough.
+- **Returning drafts from public queries.** Easy leak.
+- **Storing tokens carelessly.** Token handling needs clear expiry/refresh/logout behavior.
+- **Weak password handling.** Passwords must be hashed (never plain text).
+
+## What I'd improve next
+
+- refresh-token rotation and revocation;
+- audit log for admin actions (publish/delete/edit);
+- stronger validation (Zod/Joi) on all inputs;
+- pagination and search on admin/public post lists.
 
 Columnly taught me to model product permissions early. Even a small app gets messy when "who can do this?" is answered differently in every screen.

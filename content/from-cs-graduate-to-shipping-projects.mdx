@@ -1,7 +1,7 @@
 ---
 title: "From CS graduate to shipping real projects: what actually mattered"
-publishedAt: "2027-01-22"
-updatedAt: "2027-01-22"
+publishedAt: "2026-12-06"
+updatedAt: "2026-12-06"
 author: "Amal Raj K V"
 summary: "The lessons that mattered most while moving from coursework to shipping real projects: build end-to-end, debug in public, and care about the boring details."
 image: "/projects/dealdrop.png"
@@ -9,11 +9,15 @@ image: "/projects/dealdrop.png"
 
 Graduating with a CS degree gave me fundamentals, but shipping projects taught me a different set of skills. The gap wasn't "knowing more syntax" - it was learning how to take an idea all the way to a working product.
 
+**Project references:** [DealDrop](https://github.com/RexSixT9/dealdrop), [Columnly frontend](https://github.com/RexSixT9/columnly-frontend), [Columnly API](https://github.com/RexSixT9/columnly-api), [E-commerce app](https://github.com/RexSixT9/ecommerce-app), and [github.com/RexSixT9](https://github.com/RexSixT9).
+
 ## 1. Build end-to-end
 
 Tutorial features are isolated. Real projects aren't.
 
-When I built DealDrop, the useful learning came from connecting everything: UI, auth, database, scraping, cron jobs, email alerts, deployment, and broken edge cases. That end-to-end loop forces better decisions.
+When I built DealDrop, the useful learning came from connecting everything: UI, auth, database, scraping, cron jobs, email alerts, deployment, and broken edge cases. That end-to-end loop forces better decisions because every layer affects the next.
+
+The same was true with Columnly (frontend + API + admin workflow) and the React Native e-commerce app (mobile UI + REST API + auth + cart state).
 
 ## 2. The boring details are the product
 
@@ -26,7 +30,7 @@ The "main feature" is only part of the experience. Users also feel:
 - duplicate notifications
 - broken mobile layout
 
-Fixing these details taught me more than adding another feature.
+Fixing these details taught me more than adding another feature. A price tracker that sends duplicate emails is broken, even if the chart looks nice.
 
 ## 3. Debugging is a skill
 
@@ -38,11 +42,13 @@ The pattern I try to follow:
 reproduce -> observe -> form hypothesis -> change one thing -> verify
 ```
 
+It sounds obvious, but it prevents random “try everything” debugging.
+
 ## 4. Ship, then learn from reality
 
-Local success is not the same as deployed success. Environment variables, cron schedules, API limits, and real data reveal problems quickly.
+Local success is not the same as deployed success. Environment variables, cron schedules, API limits, CORS, OAuth callbacks, and real data reveal problems quickly.
 
-Shipping early (even a small version) creates feedback you can't get from planning.
+Shipping early (even a small version) creates feedback you can't get from planning. DealDrop taught me this fast once it had a real URL and real scheduled jobs.
 
 ## 5. Keep learning in public
 

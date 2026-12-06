@@ -1,9 +1,9 @@
 ---
 title: "Keeping user watchlists private with Supabase Auth and RLS"
-publishedAt: "2026-12-04"
-updatedAt: "2026-12-04"
+publishedAt: "2026-05-24"
+updatedAt: "2026-05-24"
 author: "Amal Raj K V"
-summary: "How DealDrop used Supabase Auth and Postgres row-level security so each user's tracked products and price history stayed private by default."
+summary: "How DealDrop used Supabase Auth and Postgres row-level security so each user's tracked products, targets, and price history stayed private by default."
 image: "/projects/dealdrop.png"
 ---
 
@@ -11,7 +11,22 @@ DealDrop stores personal data: what products someone tracks, what price they wan
 
 This is where Supabase Row Level Security (RLS) fit nicely.
 
-## The model
+**Project reference:** [DealDrop](https://github.com/RexSixT9/dealdrop) (created 2026-04-26, live at [deals.r6t9.space](https://deals.r6t9.space)). I built it with Next.js + Supabase + Firecrawl + Resend.
+
+## Why RLS matters for this app
+
+In DealDrop, a user can:
+
+- add product URLs to a watchlist;
+- set a target price;
+- view price history charts;
+- receive drop alerts.
+
+Every one of those is user-owned data. Without RLS, a buggy query (or a curious user changing an ID in a request) could expose another person's tracked items.
+
+RLS moves the rule into Postgres: **the row is visible/writable only when the policy says so**.
+
+## Data model
 
 The basic ownership rule is simple:
 
@@ -22,59 +37,83 @@ The basic ownership rule is simple:
 In schema terms, tracked items have a `user_id` column that points to the authenticated Supabase user.
 
 ```sql
-create table tracked_products (
+create table public.tracked_products (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   url text not null,
   title text,
+  image_url text,
+  current_price numeric,
   target_price numeric,
+  currency text default 'USD',
+  last_notified_price numeric,
+  last_notified_at timestamptz,
   created_at timestamptz not null default now()
 );
 
-alter table tracked_products enable row level security;
+alter table public.tracked_products enable row level security;
 ```
 
-## Policies that match the product
+The `user_id` is the ownership anchor. Policies use it to decide access.
 
-Once RLS is enabled, access is denied unless a policy allows it. I like policies that read like the product rule.
+## Policies that read like product rules
+
+Once RLS is enabled, access is denied unless a policy allows it.
 
 ```sql
 create policy "Users can read own tracked products"
-on tracked_products
+on public.tracked_products
 for select
 using (auth.uid() = user_id);
 
 create policy "Users can insert own tracked products"
-on tracked_products
+on public.tracked_products
 for insert
 with check (auth.uid() = user_id);
 
 create policy "Users can update own tracked products"
-on tracked_products
+on public.tracked_products
 for update
 using (auth.uid() = user_id)
 with check (auth.uid() = user_id);
 
 create policy "Users can delete own tracked products"
-on tracked_products
+on public.tracked_products
 for delete
 using (auth.uid() = user_id);
 ```
 
-The effect: even if a client sends a bad query, Postgres only returns rows that belong to the authenticated user.
+### `using` vs `with check`
+
+This tripped me up conceptually at first:
+
+- **`using`** decides which existing rows are visible/selectable/updatable/deletable.
+- **`with check`** decides whether the new/updated row is allowed to be written.
+
+For inserts/updates you need `with check`; otherwise you can accidentally allow writes that violate ownership.
 
 ## Price history needs the same care
 
 Price snapshots are usually in a separate table (for chart history). If snapshots reference `tracked_products`, the policy should check ownership through that relationship.
 
 ```sql
+create table public.price_snapshots (
+  id bigint generated always as identity primary key,
+  tracked_product_id uuid not null references public.tracked_products(id) on delete cascade,
+  price numeric not null,
+  currency text,
+  checked_at timestamptz not null default now()
+);
+
+alter table public.price_snapshots enable row level security;
+
 create policy "Users can read history for owned products"
-on price_snapshots
+on public.price_snapshots
 for select
 using (
   exists (
     select 1
-    from tracked_products tp
+    from public.tracked_products tp
     where tp.id = price_snapshots.tracked_product_id
       and tp.user_id = auth.uid()
   )
@@ -83,22 +122,54 @@ using (
 
 This keeps the rule consistent: ownership lives on the tracked item, and history inherits access from it.
 
-## Auth on the app side
+## Auth on the Next.js side
 
-Supabase Auth handled sign-in (including OAuth). On the Next.js side, the key is to use the right client for the context:
+Supabase Auth handled sign-in (including Google/GitHub OAuth). On the Next.js side, the key is to use the right client for the context:
 
-- server-side code reads the user session securely;
-- client-side code only performs actions the user is allowed to do;
-- service-role keys (if used for cron/admin tasks) stay on the server only.
+- **Server components / route handlers:** create a Supabase server client that reads cookies/session.
+- **Client components:** use a browser client for user-initiated actions.
+- **Background cron jobs:** use a trusted server-side key only when needed.
 
-That last point matters. RLS protects normal user access, but a service-role key bypasses RLS. It's useful for trusted background jobs, which means it must never be exposed to the browser.
+The important boundary:
 
-## Common pitfalls I hit (or wanted to avoid)
+- normal user requests should run as the authenticated user (RLS applies);
+- privileged background tasks may require service-role access, so they must run only on the server.
+
+```ts
+// conceptual: server-side user-scoped client
+const supabase = createServerClient(/* cookies + env */);
+const { data: { user } } = await supabase.auth.getUser();
+
+if (!user) {
+  // no access
+}
+
+// This query is still protected by RLS
+const { data } = await supabase
+  .from("tracked_products")
+  .select("*")
+  .order("created_at", { ascending: false });
+```
+
+Even if someone tampers with the request, Postgres still filters by `auth.uid()`.
+
+## Common pitfalls to avoid
 
 - **Forgetting to enable RLS.** Creating policies without enabling RLS gives a false sense of safety.
-- **Missing `with check` on inserts/updates.** `using` controls visible rows; `with check` controls what can be written.
-- **Client-trusting user IDs.** The app should not accept a random `user_id` from the client and trust it. Set it from the authenticated session/server context.
-- **Leaking service-role behavior into UI code.** Background jobs may need broader access; user-facing code should not.
+- **Missing `with check`.** Reads may be protected while writes are not.
+- **Trusting client-sent `user_id`.** Set ownership from the authenticated session/server context.
+- **Using service-role key in UI code.** Service role bypasses RLS; it is for trusted server jobs only.
+- **Not testing with two users.** The fastest sanity check is: user A creates data, user B must not see it.
+
+## How I tested it
+
+My quick checklist:
+
+1. Create two test accounts.
+2. Add a product with account A.
+3. Query/list as account B and confirm it is empty.
+4. Try direct API access with account B's session.
+5. Confirm cron/server tasks still work with the intended server credentials.
 
 ## The takeaway
 

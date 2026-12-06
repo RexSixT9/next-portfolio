@@ -1,68 +1,173 @@
 ---
 title: "Shipping my portfolio with Next.js 16: SEO, OG images, and llms.txt"
-publishedAt: "2027-01-01"
-updatedAt: "2027-01-01"
+publishedAt: "2026-12-02"
+updatedAt: "2026-12-02"
 author: "Amal Raj K V"
-summary: "How I set up my portfolio for search and sharing: metadata, JSON-LD, sitemap/robots/RSS, dynamic OG images, and llms.txt endpoints."
+summary: "How I set up my portfolio for search and sharing: metadata, JSON-LD, sitemap/robots/RSS, dynamic OG images, and llms.txt endpoints in a Next.js App Router project."
 image: "/projects/dealdrop.png"
 ---
 
-This portfolio is a small Next.js app, but I wanted it to be solid on the basics: fast, crawlable, shareable, and easy to maintain.
+I wanted this portfolio to be more than a pretty page. It needed to be crawlable, shareable, fast, and easy to maintain as I add projects and blog posts.
 
-## One source of truth for content
+**Project reference:** this portfolio project (live: [r6t9.space](https://www.r6t9.space), source: [github.com/RexSixT9](https://github.com/RexSixT9)). Built around the Next.js App Router SEO work shipped on 2026-12-02.
 
-Most site content lives in `src/data/resume.tsx`. That keeps the hero, skills, projects, and contact details consistent across pages and metadata.
+## 1) One source of truth for content
 
-It also reduces SEO mistakes. When the same data feeds the UI, JSON-LD, and contact links, you don't end up with three different emails or titles.
+Most content lives in `src/data/resume.tsx` (name, description, location, skills, projects, contact links). That same data feeds:
 
-## Metadata and structured data
+- the UI sections;
+- root metadata;
+- JSON-LD structured data;
+- contact links and mailto;
+- LLM text routes.
 
-The app router layout defines site metadata (title template, description, Open Graph/Twitter defaults, icons, theme color). I also added JSON-LD for:
+This prevents drift. When I changed my email/location, I didn't have to hunt through 10 files.
 
-- **Person** (name, role, location, sameAs links)
-- **WebSite** (site identity)
-- **FAQPage** on the home page for the FAQ section
+```ts
+export const DATA = {
+  name: "Amal Raj K V",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.r6t9.space",
+  location: "Kochi, Kerala, India",
+  contact: {
+    email: "amalrxj@protonmail.com",
+    // ...
+  },
+  // skills, projects, education...
+} as const;
+```
+
+## 2) Metadata that scales
+
+In `src/app/layout.tsx` I set global metadata with a title template and sensible defaults:
 
 ```ts
 export const metadata: Metadata = {
+  metadataBase: new URL(DATA.url),
   title: {
     default: `${DATA.name} — Software Developer`,
     template: `%s | ${DATA.name}`,
   },
   description: DATA.description,
-  // icons, openGraph, twitter, robots...
+  openGraph: {
+    title: `${DATA.name} — Software Developer`,
+    description: DATA.description,
+    url: DATA.url,
+    siteName: DATA.name,
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: { card: "summary_large_image" },
+  robots: { index: true, follow: true },
 };
 ```
 
-## Crawl files
+Per-page metadata (like blog posts) overrides only what it needs: canonical URL, article title/description, published time.
 
-Small files make a big difference for discoverability:
+## 3) Structured data (JSON-LD)
 
-- `sitemap.xml` lists public pages.
-- `robots.txt` allows crawling and points to the sitemap.
-- `rss.xml` exposes blog posts.
+I added JSON-LD in the root layout for:
 
-Keeping these generated from site data avoids stale URLs.
+- **Person** — who I am, job title, location, sameAs profiles, knowsAbout skills.
+- **WebSite** — site identity and publisher.
 
-## Dynamic OG images
+On the home page I also added **FAQPage** schema for the FAQ section. On blog posts, the post page emits **BlogPosting** schema.
 
-I used Next.js OG image routes for the site and blog posts. The key was making generation Node-compatible and reliable (including local font/avatar loading) so builds don't depend on flaky runtime assumptions.
+```ts
+const personSchema = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  name: DATA.name,
+  url: DATA.url,
+  email: `mailto:${DATA.contact.email}`,
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Kochi",
+    addressRegion: "Kerala",
+    addressCountry: "IN",
+  },
+  sameAs: [DATA.contact.social.GitHub.url, DATA.contact.social.LinkedIn.url],
+};
+```
 
-The payoff: every page gets a proper preview image when shared.
+I serialize with a small safety step (`replace(/</g, "\u003c")`) before injecting into the script tag.
 
-## llms.txt
+## 4) Sitemap, robots, RSS
 
-I added `/llms.txt` and `/llms-full.txt` endpoints. They expose a plain-text view of the site and blog content so LLM tools can read the portfolio without parsing the full UI.
+For discoverability, I added:
 
-This is a small experiment, but it fits the same principle as sitemap/RSS: make content easy to consume.
+- `src/app/sitemap.ts` — lists public pages and blog posts.
+- `src/app/robots.ts` — allows crawling and points to the sitemap.
+- `src/app/rss.xml/route.ts` — RSS feed for blog posts.
 
-## Performance details
+The key was to generate these from real site data/blog content so URLs don't go stale.
 
-I tried to keep the UI polished without making it heavy:
+```ts
+// sitemap shape
+return getSitePages().map((page) => ({
+  url: page.url,
+  lastModified: page.lastModified,
+  changeFrequency: page.changeFrequency,
+  priority: page.priority,
+}));
+```
 
-- use `next/image` with explicit dimensions and `sizes` for real rendered widths;
-- load only required brand assets (light/dark logo + needed favicons/icons);
-- avoid importing the full asset pack;
-- keep the hero visual simple.
+## 5) Dynamic OG images
 
-The result is a portfolio that's easy to iterate on: change data once, keep metadata in sync, and ship.
+Social previews matter. I used Next.js `opengraph-image.tsx` routes (App Router) to generate images for:
+
+- the home/blog index;
+- each blog post.
+
+The important implementation details:
+
+- use the Node/runtime setup compatible with the assets I needed;
+- load fonts/images reliably;
+- keep layout simple and readable at small sizes;
+- use the real post title/summary.
+
+This gave every post a shareable card without manually designing one per article.
+
+## 6) llms.txt endpoints
+
+I added:
+
+- `/llms.txt` — concise site summary + links
+- `/llms-full.txt` — expanded plain-text content
+
+These are generated from the same site/page data. It's a small experiment, but it makes the portfolio easier for LLM tools to consume.
+
+```ts
+export function GET() {
+  const lines = [
+    `# ${DATA.name}`,
+    `> ${DATA.description}`,
+    "## Pages",
+    // ...generated links
+  ];
+  return new Response(lines.join("\n"), {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+}
+```
+
+## 7) Performance choices that support SEO
+
+Technical SEO is useless if the page feels heavy. A few choices helped:
+
+- `next/image` with explicit dimensions and accurate `sizes`.
+- only required brand assets (no giant asset-pack import).
+- theme-aware logo/favicons without layout shift.
+- minimal scripts; no unnecessary client-side motion overhead.
+
+## Checklist I use now
+
+- title + description + canonical
+- OG/Twitter metadata
+- JSON-LD (Person/WebSite/Article/FAQ where relevant)
+- sitemap + robots + RSS
+- OG image
+- 404/real URLs
+- fast images with dimensions
+- one source of truth for personal/contact data
+
+The result: when I add a new blog post as MDX, the site can pick it up for the blog list, sitemap, RSS, and LLM text with minimal manual work.

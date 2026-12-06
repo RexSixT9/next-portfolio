@@ -1,7 +1,7 @@
 ---
 title: "Theme-aware branding without layout shift: logos, favicons, and next/image"
-publishedAt: "2027-01-08"
-updatedAt: "2027-01-08"
+publishedAt: "2026-12-06"
+updatedAt: "2026-12-06"
 author: "Amal Raj K V"
 summary: "How I added light/dark logos and favicons to my portfolio without importing a whole asset pack or causing image/layout issues."
 image: "/projects/dealdrop.png"
@@ -11,7 +11,9 @@ When I updated my portfolio branding, I had a folder full of exports: favicons, 
 
 I didn't. I only used the assets the site actually needed.
 
-## Pick only the required assets
+**Project reference:** this portfolio project (live: [r6t9.space](https://www.r6t9.space), source: [github.com/RexSixT9](https://github.com/RexSixT9)). Branding/favicon update shipped on 2026-12-06.
+
+## 1) Pick only the required assets
 
 For this site, the required set was small:
 
@@ -21,9 +23,11 @@ For this site, the required set was small:
 - one apple touch icon
 - the PWA/manifest icons that the manifest actually references
 
-That kept `public/` clean and avoided shipping unused images.
+What I intentionally did **not** import: every size variant, every symbol, duplicate light/dark exports not referenced by metadata/manifest.
 
-## Theme-aware logo without layout shift
+That kept `public/` clean and avoided shipping unused bytes.
+
+## 2) Theme-aware header logo
 
 The header logo switches by theme. Both images are rendered with `next/image`, explicit width/height, and a tight `sizes` value.
 
@@ -46,29 +50,80 @@ The header logo switches by theme. Both images are rendered with `next/image`, e
 />
 ```
 
-Why this works well:
+Why this works:
 
-- **explicit dimensions** reserve layout space;
-- **`sizes="98px"`** tells Next the real render size (so it doesn't pick a too-large image);
-- **`h-8 w-auto`** keeps the aspect ratio correct.
+- **explicit dimensions** reserve layout space (no CLS);
+- **`sizes="98px"`** tells Next the real render size so it doesn't download a huge candidate;
+- **`h-8 w-auto`** preserves aspect ratio.
 
-## Favicon that follows the active theme
+I also made the logo accessible as a home link (`aria-label` on the link) and used empty alt text for the decorative image inside that labeled link.
 
-I set light/dark favicon links in metadata and also synced them with the active site theme (not only OS theme). A small client component toggles the icon media attributes after theme changes, and an inline pre-paint script handles the initial load.
+## 3) Favicon that follows the active theme
 
-The rule is simple:
+I set light/dark favicon links in metadata and also synced them with the active site theme (not only OS theme).
 
-- dark theme active => dark favicon `media="all"`
-- light theme active => light favicon `media="all"`
+### Metadata
 
-## Don't make Next/Image fight CSS
+```ts
+icons: {
+  icon: [
+    { url: "/favicon-light.ico", sizes: "any", media: "(prefers-color-scheme: light)" },
+    { url: "/favicon-dark.ico", sizes: "any", media: "(prefers-color-scheme: dark)" },
+  ],
+  apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+}
+```
 
-I hit a common warning:
+### Sync with site theme toggle
+
+Because the site can be in light mode while the OS is dark (or vice versa), I also toggle favicon link media on theme changes:
+
+```ts
+function applyFaviconTheme(isDark: boolean) {
+  document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((link) => {
+    const href = link.getAttribute("href") || "";
+    if (href.includes("favicon-dark")) link.media = isDark ? "all" : "not all";
+    else if (href.includes("favicon-light")) link.media = isDark ? "not all" : "all";
+  });
+}
+```
+
+I also added the same logic to the pre-paint theme script in `layout.tsx` so the favicon matches before hydration.
+
+## 4) Manifest + theme color
+
+The manifest (`src/app/manifest.ts`) references only the icons it actually uses (192, 512, maskable 512). Theme color is set for both schemes:
+
+```ts
+export const viewport: Viewport = {
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+```
+
+## 5) The Next/Image aspect-ratio warning
+
+I hit this warning:
 
 > Image has either width or height modified, but not the other...
 
-The fix was to make sizing explicit and aspect-ratio-safe (for example `h-auto w-24` / `aspect-square` where appropriate) instead of changing one dimension in a confusing way.
+It happened when CSS changed one dimension while the other was constrained in a confusing way. The fix was to be explicit:
 
-## Takeaway
+- use `h-auto w-24` (or `h-8 w-auto`) instead of forcing conflicting dimensions;
+- keep `width`/`height` props for intrinsic ratio;
+- use `aspect-square` for avatars/icons when appropriate.
 
-Brand polish is easy to overdo. The practical version is: pick the minimum assets, declare real dimensions, set accurate `sizes`, and make theme switching deterministic.
+## 6) Practical checklist
+
+- copy only referenced assets
+- set explicit image dimensions
+- set accurate `sizes`
+- keep aspect ratio stable
+- provide light/dark theme-color
+- make favicon follow active theme (not only OS preference)
+- remove conflicting default icon files (like old `app/icon.svg`) when replacing branding
+
+The result is a small branding setup that looks intentional and doesn't hurt performance.
