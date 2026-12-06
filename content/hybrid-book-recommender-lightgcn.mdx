@@ -1,0 +1,62 @@
+---
+title: "What I learned building a hybrid book recommender with LightGCN"
+publishedAt: "2026-12-25"
+updatedAt: "2026-12-25"
+author: "Amal Raj K V"
+summary: "Notes from my book recommendation research: combining LightGCN collaborative signals with book metadata, and evaluating results with Precision@K, Recall@K, and NDCG@K."
+image: "/projects/dealdrop.png"
+---
+
+For my academic/research work, I explored a hybrid book recommendation system. The goal was to improve recommendations by combining collaborative filtering signals (how users interact with books) with book metadata.
+
+## Why hybrid?
+
+Collaborative filtering is strong when interaction data is rich, but it struggles with sparse data and cold-start cases. Metadata (like genre/author/category signals) can help when interaction history is thin.
+
+So the idea was: use **LightGCN** for graph-based collaborative signals, then bring in **book metadata** to make recommendations more informed.
+
+## LightGCN in plain terms
+
+LightGCN learns user and item embeddings from a user-item interaction graph. Instead of heavy nonlinear layers, it propagates embeddings across graph neighbors and aggregates them.
+
+At a high level:
+
+```text
+users/items -> interaction graph -> embedding propagation -> user/item vectors -> ranking score
+```
+
+The output is a ranking: for a given user, which books are most likely relevant.
+
+## Adding metadata
+
+Metadata gives content-side context. The hybrid approach tries to balance:
+
+- **collaborative signal:** "users like you interacted with this"
+- **content signal:** "this book is similar in metadata to books you liked"
+
+The design challenge is not adding more features - it's adding useful signal without making the model noisy or hard to evaluate.
+
+## Evaluation
+
+Offline recommendation quality was measured with ranking metrics:
+
+- **Precision@K**: of the top K recommendations, how many were relevant?
+- **Recall@K**: of all relevant books, how many appeared in top K?
+- **NDCG@K**: were relevant books ranked higher (order matters)?
+
+```text
+Precision@K = relevant hits in top K / K
+Recall@K    = relevant hits in top K / total relevant items
+NDCG@K      = ranking quality with higher reward for top positions
+```
+
+Using multiple metrics mattered. A model can look decent on one metric and weaker on another depending on ranking behavior.
+
+## Practical lessons
+
+- **Data quality dominates.** Missing/dirty interactions hurt more than model tweaks.
+- **Evaluation setup is critical.** Leakage or poor splits can make results look better than they are.
+- **Hybrid isn't automatically better.** It helps when metadata complements sparse interactions.
+- **Explainability matters.** Even simple reasons ("similar to books you read" / "liked by similar users") make recommendations easier to trust.
+
+This project gave me a better appreciation for ML evaluation discipline. The model is only half the work; the data and measurement choices decide whether the result means anything.

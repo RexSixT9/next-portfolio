@@ -1,0 +1,74 @@
+---
+title: "Theme-aware branding without layout shift: logos, favicons, and next/image"
+publishedAt: "2027-01-08"
+updatedAt: "2027-01-08"
+author: "Amal Raj K V"
+summary: "How I added light/dark logos and favicons to my portfolio without importing a whole asset pack or causing image/layout issues."
+image: "/projects/dealdrop.png"
+---
+
+When I updated my portfolio branding, I had a folder full of exports: favicons, apple icons, maskable icons, symbols, and horizontal logos. The tempting move was to copy everything into `public/` and wire it all up.
+
+I didn't. I only used the assets the site actually needed.
+
+## Pick only the required assets
+
+For this site, the required set was small:
+
+- one horizontal logo for light mode
+- one horizontal logo for dark mode
+- light/dark favicon `.ico` files
+- one apple touch icon
+- the PWA/manifest icons that the manifest actually references
+
+That kept `public/` clean and avoided shipping unused images.
+
+## Theme-aware logo without layout shift
+
+The header logo switches by theme. Both images are rendered with `next/image`, explicit width/height, and a tight `sizes` value.
+
+```tsx
+<Image
+  src="/brand/logo-light.png"
+  alt=""
+  width={1558}
+  height={512}
+  sizes="98px"
+  className="h-8 w-auto dark:hidden"
+/>
+<Image
+  src="/brand/logo-dark.png"
+  alt=""
+  width={1558}
+  height={512}
+  sizes="98px"
+  className="hidden h-8 w-auto dark:block"
+/>
+```
+
+Why this works well:
+
+- **explicit dimensions** reserve layout space;
+- **`sizes="98px"`** tells Next the real render size (so it doesn't pick a too-large image);
+- **`h-8 w-auto`** keeps the aspect ratio correct.
+
+## Favicon that follows the active theme
+
+I set light/dark favicon links in metadata and also synced them with the active site theme (not only OS theme). A small client component toggles the icon media attributes after theme changes, and an inline pre-paint script handles the initial load.
+
+The rule is simple:
+
+- dark theme active => dark favicon `media="all"`
+- light theme active => light favicon `media="all"`
+
+## Don't make Next/Image fight CSS
+
+I hit a common warning:
+
+> Image has either width or height modified, but not the other...
+
+The fix was to make sizing explicit and aspect-ratio-safe (for example `h-auto w-24` / `aspect-square` where appropriate) instead of changing one dimension in a confusing way.
+
+## Takeaway
+
+Brand polish is easy to overdo. The practical version is: pick the minimum assets, declare real dimensions, set accurate `sizes`, and make theme switching deterministic.

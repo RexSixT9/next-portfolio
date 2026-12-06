@@ -1,0 +1,105 @@
+---
+title: "Keeping user watchlists private with Supabase Auth and RLS"
+publishedAt: "2026-12-04"
+updatedAt: "2026-12-04"
+author: "Amal Raj K V"
+summary: "How DealDrop used Supabase Auth and Postgres row-level security so each user's tracked products and price history stayed private by default."
+image: "/projects/dealdrop.png"
+---
+
+DealDrop stores personal data: what products someone tracks, what price they want, and when they were alerted. That means the backend can't rely on "the UI only queries my rows." The database has to enforce ownership.
+
+This is where Supabase Row Level Security (RLS) fit nicely.
+
+## The model
+
+The basic ownership rule is simple:
+
+- a user can read/write their own tracked items;
+- a user can read price history for items they own;
+- no user can see another user's watchlist by guessing IDs.
+
+In schema terms, tracked items have a `user_id` column that points to the authenticated Supabase user.
+
+```sql
+create table tracked_products (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  url text not null,
+  title text,
+  target_price numeric,
+  created_at timestamptz not null default now()
+);
+
+alter table tracked_products enable row level security;
+```
+
+## Policies that match the product
+
+Once RLS is enabled, access is denied unless a policy allows it. I like policies that read like the product rule.
+
+```sql
+create policy "Users can read own tracked products"
+on tracked_products
+for select
+using (auth.uid() = user_id);
+
+create policy "Users can insert own tracked products"
+on tracked_products
+for insert
+with check (auth.uid() = user_id);
+
+create policy "Users can update own tracked products"
+on tracked_products
+for update
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+create policy "Users can delete own tracked products"
+on tracked_products
+for delete
+using (auth.uid() = user_id);
+```
+
+The effect: even if a client sends a bad query, Postgres only returns rows that belong to the authenticated user.
+
+## Price history needs the same care
+
+Price snapshots are usually in a separate table (for chart history). If snapshots reference `tracked_products`, the policy should check ownership through that relationship.
+
+```sql
+create policy "Users can read history for owned products"
+on price_snapshots
+for select
+using (
+  exists (
+    select 1
+    from tracked_products tp
+    where tp.id = price_snapshots.tracked_product_id
+      and tp.user_id = auth.uid()
+  )
+);
+```
+
+This keeps the rule consistent: ownership lives on the tracked item, and history inherits access from it.
+
+## Auth on the app side
+
+Supabase Auth handled sign-in (including OAuth). On the Next.js side, the key is to use the right client for the context:
+
+- server-side code reads the user session securely;
+- client-side code only performs actions the user is allowed to do;
+- service-role keys (if used for cron/admin tasks) stay on the server only.
+
+That last point matters. RLS protects normal user access, but a service-role key bypasses RLS. It's useful for trusted background jobs, which means it must never be exposed to the browser.
+
+## Common pitfalls I hit (or wanted to avoid)
+
+- **Forgetting to enable RLS.** Creating policies without enabling RLS gives a false sense of safety.
+- **Missing `with check` on inserts/updates.** `using` controls visible rows; `with check` controls what can be written.
+- **Client-trusting user IDs.** The app should not accept a random `user_id` from the client and trust it. Set it from the authenticated session/server context.
+- **Leaking service-role behavior into UI code.** Background jobs may need broader access; user-facing code should not.
+
+## The takeaway
+
+The best part of this setup was that authorization became boring. The UI could focus on the product, and the database acted as the final guardrail. For a small app like DealDrop, that's the right tradeoff: simple product code, strong default privacy.

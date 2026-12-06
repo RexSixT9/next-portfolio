@@ -199,7 +199,7 @@ export default async function Blog({
             By{" "}
             <Link
               href="/#about"
-              className="text-foreground hover:underline underline-offset-4"
+              className="font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
             >
               {post.author ?? DATA.name}
             </Link>
@@ -239,14 +239,14 @@ export default async function Blog({
           alt={DATA.name}
           width={56}
           height={56}
-          className="size-14 rounded-full border object-cover"
+          className="aspect-square h-auto w-14 rounded-full border object-cover"
         />
         <div className="flex flex-col gap-1">
           <p className="font-semibold text-foreground">{DATA.name}</p>
           <p className="text-sm text-muted-foreground">{DATA.description}</p>
           <Link
             href="/#about"
-            className="text-sm text-foreground hover:underline underline-offset-4"
+            className="text-sm font-medium text-foreground underline decoration-foreground/40 underline-offset-4 hover:decoration-foreground"
           >
             More about me
           </Link>

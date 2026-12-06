@@ -72,7 +72,7 @@ export function ProjectCard({
           target={isExternalHref(href) ? "_blank" : undefined}
           rel={isExternalHref(href) ? "noopener noreferrer" : undefined}
           aria-label={`Open ${title}`}
-          className="relative block h-48 w-full"
+          className="relative block h-48 w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {video ? (
             <video
@@ -81,16 +81,16 @@ export function ProjectCard({
               loop
               muted
               playsInline
-              className="w-full h-48 object-cover"
+              className="h-48 w-full object-cover"
             />
           ) : image ? (
             <ProjectImage src={image} alt={title} />
           ) : (
-            <div className="w-full h-48 bg-muted" />
+            <div className="h-48 w-full bg-muted" />
           )}
         </Link>
         {links && links.length > 0 && (
-          <div className="absolute top-2 right-2 flex flex-wrap gap-2">
+          <div className="absolute top-3 right-3 flex flex-wrap gap-2">
             {links.map((link, idx) => (
               <Link
                 href={link.href}
@@ -98,9 +98,10 @@ export function ProjectCard({
                 target={isExternalHref(link.href) ? "_blank" : undefined}
                 rel={isExternalHref(link.href) ? "noopener noreferrer" : undefined}
                 onClick={(e) => e.stopPropagation()}
+                className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <Badge
-                  className="flex items-center gap-1.5 text-xs bg-black text-white hover:bg-black/90"
+                  className="flex min-h-9 items-center gap-1.5 bg-black px-3 py-1.5 text-xs text-white hover:bg-black/90"
                   variant="default"
                 >
                   {link.icon}
@@ -121,7 +122,7 @@ export function ProjectCard({
             href={href || "#"}
             target={isExternalHref(href) ? "_blank" : undefined}
             rel={isExternalHref(href) ? "noopener noreferrer" : undefined}
-            className="text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm"
+            className="inline-flex size-10 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             aria-label={`Open ${title}`}
           >
             <ArrowUpRight className="h-4 w-4" aria-hidden />

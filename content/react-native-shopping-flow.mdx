@@ -1,0 +1,93 @@
+---
+title: "Designing a React Native shopping flow: cart, wishlist, and REST API sync"
+publishedAt: "2026-12-18"
+updatedAt: "2026-12-18"
+author: "Amal Raj K V"
+summary: "Notes from building an e-commerce mobile app with React Native and Expo: product discovery, cart/wishlist state, auth, and keeping the UI in sync with REST APIs."
+image: "/projects/dealdrop.png"
+---
+
+I built a mobile e-commerce app with React Native (Expo) and a Node/Express + MongoDB backend. The UI screens were the visible part; the real work was making cart, wishlist, and auth state behave predictably across screens and API calls.
+
+## Core flows
+
+The app needed a few flows to feel complete:
+
+- browse/search products;
+- view product details;
+- add/remove wishlist items;
+- add/update/remove cart items;
+- place an order;
+- sign in and keep user-specific data.
+
+I treated these as state machines, not just screens. Each action has a loading state, success state, and failure state.
+
+## Cart state: keep it boring
+
+Cart bugs are obvious to users. The rules I followed:
+
+- the API is the source of truth for persisted cart data;
+- the UI updates optimistically only when it's safe;
+- quantities have explicit limits and validation.
+
+A typical cart item shape:
+
+```ts
+type CartItem = {
+  productId: string;
+  name: string;
+  price: number;
+  quantity: number;
+  image?: string;
+};
+```
+
+When updating quantity, I avoided firing confusing duplicate requests by disabling controls during the in-flight update or by debouncing rapid taps.
+
+## Wishlist is not cart
+
+Wishlist looks similar but behaves differently. Wishlist is usually a toggle (save/unsave), while cart has quantity and checkout implications. Keeping them as separate state domains prevented accidental coupling.
+
+```ts
+const isWishlisted = wishlist.some((item) => item.productId === product.id);
+
+async function toggleWishlist(productId: string) {
+  // call API, then reconcile local state from response
+}
+```
+
+## REST API integration
+
+The mobile app talked to REST endpoints for auth, products, cart, wishlist, and orders. The patterns that helped:
+
+- a small API client wrapper for base URL, headers, and JSON parsing;
+- consistent error handling (network error vs. auth error vs. validation error);
+- token-aware requests for protected resources.
+
+```ts
+async function api(path: string, options: RequestInit = {}) {
+  const token = await getStoredToken();
+  const res = await fetch(BASE_URL + path, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+
+  if (!res.ok) throw new Error("Request failed");
+  return res.json();
+}
+```
+
+## UX details that mattered
+
+- **Empty states:** empty cart/wishlist screens should guide the next action.
+- **Feedback:** show loading/disabled states for add-to-cart and checkout actions.
+- **Auth boundaries:** if a token expires, prompt sign-in instead of failing silently.
+- **Images:** product images need predictable sizing to avoid layout jumps.
+
+## What I learned
+
+Mobile apps feel "small" but expose state bugs quickly because users move between screens constantly. The biggest win was being explicit about ownership of state (server vs. local), handling errors visibly, and keeping cart/wishlist logic separate.

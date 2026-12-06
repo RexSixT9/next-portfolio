@@ -1,0 +1,51 @@
+---
+title: "From CS graduate to shipping real projects: what actually mattered"
+publishedAt: "2027-01-22"
+updatedAt: "2027-01-22"
+author: "Amal Raj K V"
+summary: "The lessons that mattered most while moving from coursework to shipping real projects: build end-to-end, debug in public, and care about the boring details."
+image: "/projects/dealdrop.png"
+---
+
+Graduating with a CS degree gave me fundamentals, but shipping projects taught me a different set of skills. The gap wasn't "knowing more syntax" - it was learning how to take an idea all the way to a working product.
+
+## 1. Build end-to-end
+
+Tutorial features are isolated. Real projects aren't.
+
+When I built DealDrop, the useful learning came from connecting everything: UI, auth, database, scraping, cron jobs, email alerts, deployment, and broken edge cases. That end-to-end loop forces better decisions.
+
+## 2. The boring details are the product
+
+The "main feature" is only part of the experience. Users also feel:
+
+- loading and empty states
+- error messages
+- slow requests
+- confusing auth
+- duplicate notifications
+- broken mobile layout
+
+Fixing these details taught me more than adding another feature.
+
+## 3. Debugging is a skill
+
+Real bugs don't come labeled. I got better by reading logs, reproducing issues, isolating one variable, and making small safe fixes.
+
+The pattern I try to follow:
+
+```text
+reproduce -> observe -> form hypothesis -> change one thing -> verify
+```
+
+## 4. Ship, then learn from reality
+
+Local success is not the same as deployed success. Environment variables, cron schedules, API limits, and real data reveal problems quickly.
+
+Shipping early (even a small version) creates feedback you can't get from planning.
+
+## 5. Keep learning in public
+
+My GitHub projects are where I practice. Some are polished, some are experiments, but each one taught me something concrete: full-stack flows, React Native state, Go tooling, or ML evaluation.
+
+The main lesson: momentum comes from finishing. A small shipped project teaches more than a big unfinished idea.

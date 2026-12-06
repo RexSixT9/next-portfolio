@@ -1,0 +1,75 @@
+---
+title: "Integrating AI APIs into web apps safely (ChatGPT/Claude)"
+publishedAt: "2027-01-15"
+updatedAt: "2027-01-15"
+author: "Amal Raj K V"
+summary: "A practical checklist for adding ChatGPT/Claude-powered features to web apps: server-side keys, prompt structure, timeouts, rate limits, and UX states."
+image: "/projects/dealdrop.png"
+---
+
+I've been exploring AI-powered app features using APIs like ChatGPT and Claude. The demo is usually easy; the production behavior is where care matters.
+
+## Keep keys on the server
+
+API keys should never ship to the browser. The browser calls your app's server route; the server calls the AI provider.
+
+```text
+Client UI -> Next.js API route/server action -> AI provider API
+```
+
+This gives you a place to enforce auth, rate limits, logging, and input validation.
+
+## Treat prompts as code
+
+A prompt is part of your application behavior. I structure it with:
+
+- **system/instruction**: role and constraints
+- **user input**: untrusted content
+- **output shape**: JSON or a clear format when the app needs to parse it
+
+```ts
+const prompt = {
+  instructions: "Summarize the user's note in 3 bullet points. Be factual.",
+  input: userText,
+};
+```
+
+If the model output drives UI, validate it. Don't assume the shape is perfect.
+
+## Handle failures like any external API
+
+AI calls can be slow, rate-limited, or unavailable. The UI should handle:
+
+- loading state
+- timeout / retry option
+- empty/invalid response
+- provider error
+
+A timeout is especially important so the request doesn't hang forever.
+
+```ts
+const controller = new AbortController();
+const timeout = setTimeout(() => controller.abort(), 20_000);
+
+try {
+  const response = await fetch("https://api.example.ai/...", {
+    method: "POST",
+    signal: controller.signal,
+    // headers/body...
+  });
+  // parse + validate
+} finally {
+  clearTimeout(timeout);
+}
+```
+
+## Safety and product boundaries
+
+- Limit input size and rate per user.
+- Don't log secrets or sensitive raw prompts unnecessarily.
+- Make AI output reviewable when stakes are high.
+- Label AI-generated content where appropriate.
+
+## UX matters
+
+The best AI feature is usually narrow. Instead of "chat with everything," pick one useful job: summarize, draft, classify, extract, or suggest. Clear scope makes outputs more reliable and easier to test.

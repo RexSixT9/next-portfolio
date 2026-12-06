@@ -1,0 +1,92 @@
+---
+title: "Building role-based auth for a blog platform (reader, user, admin)"
+publishedAt: "2026-12-11"
+updatedAt: "2026-12-11"
+author: "Amal Raj K V"
+summary: "How I structured Columnly with reader/user/admin roles, JWT auth, protected routes, and an admin workflow for drafting and publishing posts."
+image: "/projects/columnly.png"
+---
+
+Columnly was a full-stack blogging platform I built with a React + TypeScript frontend and an Express/MongoDB backend. The main product challenge wasn't just "users can log in" - it was that different people needed different permissions.
+
+## The roles
+
+I kept the model small:
+
+- **Reader**: can browse published content.
+- **User**: can sign in and access user-level features.
+- **Admin**: can create, edit, draft, publish, and manage posts.
+
+Small role systems are easier to reason about than permission matrices when the product is still young.
+
+## Auth flow
+
+Authentication used JWTs. The flow was straightforward:
+
+1. User signs in with credentials.
+2. API validates credentials and returns a token.
+3. Client stores the token and sends it on protected requests.
+4. Middleware verifies the token and attaches the user identity/role to the request.
+
+```ts
+// Express middleware shape
+export function requireAuth(req, res, next) {
+  const token = req.headers.authorization?.replace("Bearer ", "");
+  if (!token) return res.status(401).json({ message: "Unauthorized" });
+
+  try {
+    const payload = verifyToken(token);
+    req.user = payload; // { id, role }
+    next();
+  } catch {
+    return res.status(401).json({ message: "Invalid token" });
+  }
+}
+```
+
+Then admin-only routes get an extra guard:
+
+```ts
+export function requireAdmin(req, res, next) {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ message: "Forbidden" });
+  }
+  next();
+}
+```
+
+## Protecting the frontend too
+
+Frontend route protection improves UX, but it is not security. I used it to redirect unauthenticated users away from admin screens and hide admin actions from normal users.
+
+The real enforcement stayed on the API. Every admin endpoint checked auth + role server-side, so a crafted request couldn't bypass the UI.
+
+## The admin content workflow
+
+The admin dashboard supported the core publishing loop:
+
+- create/edit blog posts with a rich-text editor;
+- upload images (Cloudinary);
+- save as draft;
+- publish when ready.
+
+I treated **draft** vs **published** as explicit state. That avoids accidental publishing and makes the UI honest:
+
+```ts
+type Post = {
+  title: string;
+  content: string;
+  status: "draft" | "published";
+  publishedAt?: string;
+};
+```
+
+Only published posts were exposed to public/read endpoints. Drafts remained visible to admins.
+
+## Tradeoffs and lessons
+
+- **JWTs are simple, but logout/rotation needs thought.** For a small project, short-lived tokens and clear auth boundaries were enough.
+- **Role checks should be centralized.** Repeating ad-hoc role logic in every handler is how bugs happen.
+- **UI guards are convenience; API guards are security.** I designed with that rule in mind.
+
+Columnly taught me to model product permissions early. Even a small app gets messy when "who can do this?" is answered differently in every screen.

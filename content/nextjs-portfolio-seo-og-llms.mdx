@@ -1,0 +1,68 @@
+---
+title: "Shipping my portfolio with Next.js 16: SEO, OG images, and llms.txt"
+publishedAt: "2027-01-01"
+updatedAt: "2027-01-01"
+author: "Amal Raj K V"
+summary: "How I set up my portfolio for search and sharing: metadata, JSON-LD, sitemap/robots/RSS, dynamic OG images, and llms.txt endpoints."
+image: "/projects/dealdrop.png"
+---
+
+This portfolio is a small Next.js app, but I wanted it to be solid on the basics: fast, crawlable, shareable, and easy to maintain.
+
+## One source of truth for content
+
+Most site content lives in `src/data/resume.tsx`. That keeps the hero, skills, projects, and contact details consistent across pages and metadata.
+
+It also reduces SEO mistakes. When the same data feeds the UI, JSON-LD, and contact links, you don't end up with three different emails or titles.
+
+## Metadata and structured data
+
+The app router layout defines site metadata (title template, description, Open Graph/Twitter defaults, icons, theme color). I also added JSON-LD for:
+
+- **Person** (name, role, location, sameAs links)
+- **WebSite** (site identity)
+- **FAQPage** on the home page for the FAQ section
+
+```ts
+export const metadata: Metadata = {
+  title: {
+    default: `${DATA.name} — Software Developer`,
+    template: `%s | ${DATA.name}`,
+  },
+  description: DATA.description,
+  // icons, openGraph, twitter, robots...
+};
+```
+
+## Crawl files
+
+Small files make a big difference for discoverability:
+
+- `sitemap.xml` lists public pages.
+- `robots.txt` allows crawling and points to the sitemap.
+- `rss.xml` exposes blog posts.
+
+Keeping these generated from site data avoids stale URLs.
+
+## Dynamic OG images
+
+I used Next.js OG image routes for the site and blog posts. The key was making generation Node-compatible and reliable (including local font/avatar loading) so builds don't depend on flaky runtime assumptions.
+
+The payoff: every page gets a proper preview image when shared.
+
+## llms.txt
+
+I added `/llms.txt` and `/llms-full.txt` endpoints. They expose a plain-text view of the site and blog content so LLM tools can read the portfolio without parsing the full UI.
+
+This is a small experiment, but it fits the same principle as sitemap/RSS: make content easy to consume.
+
+## Performance details
+
+I tried to keep the UI polished without making it heavy:
+
+- use `next/image` with explicit dimensions and `sizes` for real rendered widths;
+- load only required brand assets (light/dark logo + needed favicons/icons);
+- avoid importing the full asset pack;
+- keep the hero visual simple.
+
+The result is a portfolio that's easy to iterate on: change data once, keep metadata in sync, and ship.

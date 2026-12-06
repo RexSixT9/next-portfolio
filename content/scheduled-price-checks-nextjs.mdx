@@ -1,0 +1,109 @@
+---
+title: "Scheduled price checks in Next.js without duplicate alerts"
+publishedAt: "2026-11-27"
+updatedAt: "2026-11-27"
+author: "Amal Raj K V"
+summary: "How I handled cron-triggered price checks in DealDrop: idempotent runs, price-history snapshots, and making sure a drop only emails you once."
+image: "/projects/dealdrop.png"
+---
+
+DealDrop checks product prices on a schedule. That sounds simple until the job runs twice, a provider times out, or the same price drop gets detected on every run. This post covers the pattern I used to keep scheduled checks reliable.
+
+## The shape of the job
+
+The checker is a Next.js App Router API route triggered by cron. Each run does the same high-level work:
+
+1. Load active tracked products.
+2. Fetch the current product page/price.
+3. Store a price snapshot.
+4. Compare the new price with the user's alert condition.
+5. Send an email only when a *new* drop should notify the user.
+
+```ts
+// app/api/cron/check-prices/route.ts (shape)
+export async function GET(request: Request) {
+  // 1) Verify the request is authorized (cron secret)
+  // 2) Read tracked products
+  // 3) Process each product with isolated error handling
+  // 4) Return a summary: checked, updated, alerted, failed
+}
+```
+
+The important rule: **a rerun should be safe**. Cron systems retry. Deploys happen. Networks fail halfway through.
+
+## 1. Make the run idempotent
+
+Idempotent means running the same job again doesn't create bad side effects.
+
+What I aimed for:
+
+- **One snapshot per check window** for a product, not unlimited duplicates from retries.
+- **Failures isolated per product** so one bad URL doesn't block the rest.
+- **A run summary** (checked/updated/skipped/failed) so logs tell the truth.
+
+In practice, the handler treats each product as its own unit of work:
+
+```ts
+for (const item of trackedItems) {
+  try {
+    const latest = await fetchCurrentPrice(item.url);
+    await saveSnapshot(item.id, latest.price);
+
+    const shouldNotify = await shouldSendDropAlert(item, latest.price);
+    if (shouldNotify) {
+      await sendPriceDropEmail(item, latest.price);
+      await markAlertSent(item.id, latest.price);
+    }
+  } catch (error) {
+    // log and continue - don't fail the whole batch
+  }
+}
+```
+
+The exact storage details depend on the schema, but the design goal is clear: retries can happen, and the system should settle into the same correct state.
+
+## 2. Store history as snapshots
+
+The chart needs history, so every successful check writes a price snapshot (product id, price, currency, checked-at time). This gives two benefits:
+
+- the UI can show price movement over time;
+- alert logic has a record of what was seen and when.
+
+I avoided updating a single "current price" row in place. Overwriting loses history and makes debugging harder. Snapshots make the job auditable.
+
+## 3. Prevent duplicate alerts
+
+The annoying failure mode is not "no email" - it's five emails for the same drop.
+
+The guard is to notify on a **transition**, not on a **state**. "Price is below target" is a state; it may stay true for days. "Price just crossed below target and we haven't notified for this drop" is a transition.
+
+The check looked like this in spirit:
+
+```ts
+function shouldSendDropAlert(item, currentPrice) {
+  const belowTarget = currentPrice <= item.targetPrice;
+  const isNewPrice = currentPrice !== item.lastNotifiedPrice;
+  const cooldownPassed = item.lastNotifiedAt == null || hoursSince(item.lastNotifiedAt) > 24;
+
+  return belowTarget && (isNewPrice || cooldownPassed);
+}
+```
+
+The key field is `lastNotifiedPrice` (or equivalent state). After a successful send, record the price/time you notified about. If the next run sees the same price, stay quiet.
+
+## 4. Handle messy real-world inputs
+
+Price checks fail for boring reasons: a page layout changed, a selector is missing, the request timed out, the currency format is weird. The job needs to handle that gracefully.
+
+- Validate scraped values before saving them.
+- Skip invalid prices instead of writing garbage history.
+- Keep the previous good snapshot as the last known value.
+- Log enough context to debug (product id/URL, error type), but never log secrets.
+
+## What I'd improve next
+
+- A per-product "last checked" and "last error" status in the UI.
+- A dead-letter/retry strategy for repeated scrape failures.
+- Better observability around cron duration and alert counts.
+
+The takeaway: background jobs feel small, but they're where product trust is won or lost. If a tracker sends noisy emails or misses changes, users stop trusting it. Idempotency and alert transitions fixed most of that for DealDrop.
