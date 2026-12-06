@@ -1,5 +1,5 @@
 import { Icons } from "@/components/icons";
-import { FileTextIcon, HomeIcon, NotebookIcon } from "lucide-react";
+import { HomeIcon, NotebookIcon } from "lucide-react";
 
 export const DATA = {
   name: "Amal Raj K V",
@@ -116,11 +116,6 @@ export const DATA = {
           href: "https://github.com/RexSixT9/dealdrop",
           icon: <Icons.github className="size-3" />,
         },
-        {
-          type: "Case study",
-          href: "/blog/dealdrop-price-tracker",
-          icon: <FileTextIcon className="size-3" />,
-        },
       ],
       image: "/projects/dealdrop.png",
       video: "",
@@ -152,7 +147,7 @@ export const DATA = {
           icon: <Icons.github className="size-3" />,
         },
       ],
-      image: "",
+      image: "/projects/hivo-chat.png",
       video: "",
     },
     {
@@ -185,7 +180,7 @@ export const DATA = {
           icon: <Icons.github className="size-3" />,
         },
       ],
-      image: "",
+      image: "/projects/ecommerce-app.png",
       video: "",
     },
     {
