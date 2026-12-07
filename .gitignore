@@ -20,6 +20,9 @@
 .DS_Store
 *.pem
 
+# local resume notes; relevant information belongs in README.md
+/[Rr]esume.md
+
 # debug
 npm-debug.log*
 yarn-debug.log*

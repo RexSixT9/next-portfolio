@@ -44,29 +44,41 @@ pnpm dev
 
 Then open [http://localhost:3000](http://localhost:3000).
 
+To check the project:
+
+```bash
+pnpm lint
+pnpm build
+```
+
 ## Images
 
 Local images live under `public/`:
 
 - Avatar: `public/me.jpg`
-<<<<<<< HEAD
-- Brand logos: `public/brand/`
-=======
-- Brand logos: `public/brand/` (theme-aware horizontal logo used in the header)
+- Brand logos: `public/brand/` (theme-aware horizontal logos used in the header)
 - Favicons/app icons: root of `public/` (light/dark favicon variants, Apple touch icon, PWA icons)
->>>>>>> dev
 - Project screenshots: `public/projects/`
 - Education logos: `public/education/`
 - Skill logos: `public/skills/`
 
-<<<<<<< HEAD
-Favicons and app icons live at the root of `public/`. The light and dark variants are selected through the `icons` metadata in `src/app/layout.tsx`, and the PWA icons come from `src/app/manifest.ts`.
+Favicons and app icons live at the root of `public/`. The light and dark favicon variants are selected through the `icons` metadata in `src/app/layout.tsx`, and theme-color metadata is also configured there. PWA icons come from `src/app/manifest.ts`.
 
-To change the avatar, screenshots, education logos or skill logos, replace the files or update the matching paths in `src/data/resume.tsx`.
-=======
-Favicon and theme-color metadata are configured in `src/app/layout.tsx`; PWA icons are configured in `src/app/manifest.ts`. To change content images, replace files or update paths in `src/data/resume.tsx`.
->>>>>>> dev
+To change the avatar, project screenshots, education logos or skill logos, replace the files or update the matching paths in `src/data/resume.tsx`. Brand logos, favicons, app icons and theme-color metadata are configured separately in `src/app/layout.tsx`, `src/app/manifest.ts` and `public/`.
+
+## Author
+
+**Amal Raj** — Software Developer | Web and Mobile Application Development<br>
+Kochi, Kerala, India
+
+- Website: [r6t9.space](https://www.r6t9.space)
+- GitHub: [RexSixT9](https://github.com/RexSixT9)
+- LinkedIn: [amalrxj](https://linkedin.com/in/amalrxj)
+- Email: [amalrxj@protonmail.com](mailto:amalrxj@protonmail.com)
 
 ## License
 
-Based on the [portfolio template by Dillion Verma](https://github.com/dillionverma/portfolio), licensed under MIT. See [LICENSE](./LICENSE).
+Copyright (c) 2026 Amal Raj.<br>
+Original template copyright (c) 2024 Dillion Verma; portfolio based on [Dillion Verma’s portfolio template](https://github.com/dillionverma/portfolio).
+
+Licensed under MIT. See [LICENSE](./LICENSE).
