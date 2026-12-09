@@ -1,74 +1,107 @@
 # Amal Raj K V — Portfolio
 
-Personal portfolio for Amal Raj K V, a software developer focused on web and mobile application development.
+Personal portfolio and blog of **Amal Raj K V**, a software developer focused on web and mobile application development.
 
-Built with Next.js, React, TypeScript, Tailwind CSS, shadcn/ui and Magic UI, and designed to be deployed on Vercel.
+**Live:** [r6t9.space](https://www.r6t9.space)
 
-## Edit content
+Built with Next.js, React, TypeScript, Tailwind CSS, shadcn/ui and Magic UI.
 
-Almost everything on the homepage comes from one file: [`src/data/resume.tsx`](./src/data/resume.tsx).
+## Preview
 
-- Identity, hero copy and About text: `name`, `description`, `summary`
-- Links and socials: `url`, `contact`
-- Skills, education and projects: `skills`, `education`, `projects`
+| Desktop                                        | Mobile                                          |
+| ---------------------------------------------- | ----------------------------------------------- |
+| <img src="./public/screenshots/desktop.jpg" alt="Desktop view of r6t9.space" width="700"> | <img src="./public/screenshots/mobile.jpg" alt="Mobile view of r6t9.space" width="240"> |
 
-Blog posts live as `.mdx` files in [`content/`](./content).
+## Features
 
-## Site URL
+- Responsive, theme-aware (light/dark) UI with animated sections
+- Projects, skills, education and about content driven by a single data file
+- MDX blog with syntax highlighting and an RSS feed
+- SEO ready: metadata, Open Graph, JSON-LD, `sitemap.xml`, `robots.txt`, `llms.txt`
+- Security headers set in [`next.config.mjs`](./next.config.mjs)
 
-Canonical URLs, Open Graph metadata, JSON-LD, `sitemap.xml`, `robots.txt` and the LLM text files use `NEXT_PUBLIC_SITE_URL` if set. The canonical host is `https://www.r6t9.space`:
+## Tech stack
 
-```bash
-NEXT_PUBLIC_SITE_URL=https://www.r6t9.space
-```
+| Layer     | Tools                                              |
+| --------- | -------------------------------------------------- |
+| Framework | Next.js 16, React 19, TypeScript                   |
+| Styling   | Tailwind CSS 4, shadcn/ui, Magic UI, Lucide icons  |
+| Animation | Motion                                              |
+| Content   | Content Collections, MDX, Shiki, react-markdown    |
+| Tooling   | pnpm, ESLint, Vercel                               |
 
-If it is not set, the value in `src/data/resume.tsx` is used as the fallback.
+## Getting started
 
-## Search engine verification
-
-Add either meta tag from Google Search Console or Bing Webmaster Tools:
-
-```bash
-NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION=your-google-token
-NEXT_PUBLIC_BING_SITE_VERIFICATION=your-bing-token
-```
-
-Only the variables you set produce a verification meta tag.
-
-## Run locally
+**Requirements:** Node.js 24.x and [pnpm](https://pnpm.io).
 
 ```bash
 pnpm install
 pnpm dev
 ```
 
-Then open [http://localhost:3000](http://localhost:3000).
-
-To check the project:
+Open [http://localhost:3000](http://localhost:3000).
 
 ```bash
-pnpm lint
-pnpm build
+pnpm lint   # check linting
+pnpm build  # production build
+pnpm start  # serve the production build
 ```
 
-## Images
+## Configuration
+
+Copy the example env file and adjust as needed:
+
+```bash
+cp .env.example .env.local
+```
+
+| Variable                            | Purpose                                             |
+| ----------------------------------- | --------------------------------------------------- |
+| `NEXT_PUBLIC_SITE_URL`              | Canonical URL for metadata, sitemap, robots and LLM text files. Defaults to `https://www.r6t9.space`. |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console token.            |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION`    | Optional Bing Webmaster Tools token.             |
+
+Only the variables you set produce a verification meta tag.
+
+## Editing content
+
+Almost everything on the homepage comes from one file: [`src/data/resume.tsx`](./src/data/resume.tsx).
+
+- Identity, hero copy and About text → `name`, `description`, `summary`
+- Links and socials → `url`, `contact`
+- Skills, education and projects → `skills`, `education`, `projects`
+
+Blog posts are `.mdx` files in [`content/`](./content).
+
+### Images
 
 Local images live under `public/`:
 
-- Avatar: `public/me.jpg`
-- Brand logos: `public/brand/` (theme-aware horizontal logos used in the header)
-- Favicons/app icons: root of `public/` (light/dark favicon variants, Apple touch icon, PWA icons)
-- Project screenshots: `public/projects/`
-- Education logos: `public/education/`
-- Skill logos: `public/skills/`
+| Path                 | Use                                   |
+| -------------------- | ------------------------------------- |
+| `public/me.jpg`      | Avatar                                |
+| `public/brand/`      | Theme-aware header logos              |
+| `public/projects/`   | Project screenshots                   |
+| `public/education/`  | Education logos                       |
+| `public/skills/`     | Skill logos                           |
+| root of `public/`    | Favicons, Apple touch icon, PWA icons |
 
-Favicons and app icons live at the root of `public/`. The light and dark favicon variants are selected through the `icons` metadata in `src/app/layout.tsx`, and theme-color metadata is also configured there. PWA icons come from `src/app/manifest.ts`.
+Replace the files or update the matching paths in `src/data/resume.tsx`. Favicons, brand logos and theme-color metadata are configured in `src/app/layout.tsx` and `src/app/manifest.ts`.
 
-To change the avatar, project screenshots, education logos or skill logos, replace the files or update the matching paths in `src/data/resume.tsx`. Brand logos, favicons, app icons and theme-color metadata are configured separately in `src/app/layout.tsx`, `src/app/manifest.ts` and `public/`.
+## Project structure
+
+```
+content/          MDX blog posts
+public/           Images, icons and fonts
+src/app/          Routes, metadata, sitemap, robots, RSS
+src/components/   UI, magicui and section components
+src/data/         resume.tsx — all portfolio content
+src/lib/          Helpers
+```
 
 ## Author
 
-**Amal Raj** — Software Developer | Web and Mobile Application Development<br>
+**Amal Raj** — Software Developer | Web and Mobile Application Development
 Kochi, Kerala, India
 
 - Website: [r6t9.space](https://www.r6t9.space)
@@ -78,7 +111,6 @@ Kochi, Kerala, India
 
 ## License
 
-Copyright (c) 2026 Amal Raj.<br>
-Original template copyright (c) 2024 Dillion Verma; portfolio based on [Dillion Verma’s portfolio template](https://github.com/dillionverma/portfolio).
+Copyright (c) 2026 Amal Raj. Based on [Dillion Verma's portfolio template](https://github.com/dillionverma/portfolio), copyright (c) 2024 Dillion Verma.
 
-Licensed under MIT. See [LICENSE](./LICENSE).
+Licensed under the [MIT License](./LICENSE).
