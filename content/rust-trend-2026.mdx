@@ -1,0 +1,60 @@
+---
+title: "Rust trend in 2026: why everything around web dev is moving to Rust"
+publishedAt: "2026-12-09"
+updatedAt: "2026-12-09"
+author: "Amal Raj K V"
+summary: "Rust hit the TIOBE top 10, Laravel shipped a Rust beta, and your JS toolchain is probably already Rust. A look at the Rust trend of late 2026 and what it means for web developers."
+image: "/projects/dealdrop.png"
+---
+
+Rust keeps showing up in places JavaScript developers did not expect it. Bundlers, linters, formatters, runtimes, desktop apps — and in December 2026, a full-stack Laravel release. This is a quick look at where the Rust trend actually stands, and what it changes for someone building web apps.
+
+**Context:** I work mostly in Next.js, TypeScript, and Node. I track Rust as the language reshaping the tooling underneath that stack, not as a replacement for it. Source projects: [github.com/RexSixT9](https://github.com/RexSixT9).
+
+## 1. The numbers moved in 2026
+
+Rust's popularity signals lined up this month:
+
+- **TIOBE, December 2026:** Rust reached **9th place**, its highest ever, up from 17th a year earlier.
+- **Stack Overflow 2026:** **18%** of respondents used Rust in the past year (up from 14.8%), and **26.3%** said they want to work with it next year.
+- **JetBrains State of Developer Ecosystem 2026:** 10% of respondents plan to adopt Rust within six months.
+- **State of Rust 2025:** 48.8% of respondents say their organization makes non-trivial use of Rust, up from 38.7% two years earlier.
+
+The nuance matters: hiring demand is still specialized, and build times and debugging remain the complaints. Rust is mainstream in *tooling* long before it is mainstream in *job postings*.
+
+## 2. Rust 1.100: the language and Cargo got quieter upgrades
+
+Rust 1.100 shipped on 2026-11-12 with the never type, custom allocators, and — the one I care about as a consumer of dependencies — **dependency cooldowns**: Cargo can now ignore package versions published more recently than a configured window, which is a real supply-chain defense. Cargo also warns about unused dependencies by default.
+
+Rust 1.100.1 (2026-11-27) then reverted a const `Iterator` change that broke type inference in valid stable code — a good reminder to track patch releases, not just minors.
+
+## 3. Laravel Rust: the most "web" signal of them all
+
+On 2026-12-01, Laravel announced **Laravel Rust** (public beta), built on Axum and Tokio, shipping routes, database access, and queues as a single compiled executable, with compile-time route/model/validation checks. A Go beta followed a day later.
+
+Laravel's own benchmark reported 1,774 req/s for Rust against 97 for PHP — and independent tests were less dramatic (Symfony with JIT matched much of that peak). The interesting part isn't the benchmark war. It's that a PHP framework team decided the *deployment story* (one binary, no runtime tuning) was worth a second language.
+
+## 4. Your JS toolchain is probably already Rust
+
+This is the part web developers feel daily:
+
+- **Turbopack** — Rust bundler, now default in Next.js, and the reason Next.js 16.5 could cut cold compile times ~4.2×.
+- **Oxc / Oxlint / Oxfmt** — VoidZero's Rust toolchain; their November recap reported up to 98× faster type-aware linting and idle dev-server memory dropping from 1,411 MB to 216 MB.
+- **Bun, Deno, Vite (Rolldown), Zed, Tauri** — all Rust underneath.
+
+You can be productive in this ecosystem without writing a line of Rust. Rust is being consumed as compiled infrastructure.
+
+## 5. Security pushed Rust forward this week
+
+On 2026-12-02 the NSA advised an immediate transition to post-quantum cryptography, and the Rust Project accelerated PQ enablement across the ecosystem. `rustls` 0.23.48 (2026-12-03) now always prefers PQ key exchange and deprecates the `ring` provider, which lacks PQ support; `hyper-rustls` and `ureq` followed.
+
+This is the trend in one sentence: memory-safe defaults, then cryptographic-safe defaults, applied at the dependency layer instead of in every app.
+
+## What I take from it
+
+- I am not rewriting my Next.js projects in Rust. I don't need to.
+- I do care that the tools I depend on are Rust, because that's where the performance and safety wins land first.
+- If you want to learn it, start where it touches your stack: contribute to or read a CLI tool, a bundler plugin, or an HTTP client — not a from-scratch kernel driver.
+- For backend work, Rust is a strong fit when the product *is* the throughput: proxies, workers, high-concurrency APIs.
+
+The Rust trend of 2026 isn't "Rust replaces your language." It's "Rust became the default answer for the layer under your language."

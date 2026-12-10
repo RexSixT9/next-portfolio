@@ -1,0 +1,45 @@
+---
+title: "Copilot Fusion goes GA: what multi-model routing means for coding agents"
+publishedAt: "2026-12-07"
+updatedAt: "2026-12-07"
+author: "Amal Raj K V"
+summary: "GitHub Copilot Fusion became generally available on 2026-12-07, routing each coding turn across several models. Plus this week's agent news: Hugging Face harness adapters, framework agent skills, and the WebMCP observability gap."
+image: "/projects/dealdrop.png"
+---
+
+On **2026-12-07** GitHub made **Copilot Fusion** generally available on every Copilot plan. Instead of one fixed model, Fusion decides per turn which models to call, how they cooperate, and how much reasoning each step needs. GitHub frames it as their #1 coding agent at roughly a third of the cost.
+
+Whether or not you believe the benchmark, the direction is worth paying attention to: the model is becoming a routed, replaceable component rather than the product.
+
+## 1. Routing, not monoliths
+
+A single model per session was the 2024–2025 design. The 2026 design is a router: cheap models for edits and tests, stronger models for planning and hard debugging, with the harness deciding per turn.
+
+For anyone building with AI APIs — the topic I wrote about in [Integrating AI APIs into web apps safely](/blog/integrating-ai-apis-safely) — this shifts the engineering problem from "pick the right model" to "build the routing, fallback, and cost layer." Your abstraction over providers ages better than your prompt for any single model.
+
+## 2. The ecosystem filled in around it the same week
+
+- **Hugging Face** published recipes for training **harness adapters** — small adapters that tune open models for a specific agent harness (2026-12-08). The model you ship becomes "base model + harness adapter," not a single checkpoint.
+- **Storybook 11** shipped official agent skills for writing, testing, and reviewing stories.
+- **Laravel Rust and Laravel Go** bundle agent skills and version-matched docs in every new app — which prompted a good argument this week: *every framework should ship agent skills*. In one test, an agent with skills read the bundled docs through a helper script; the one without skills ignored all 69 guides and grepped raw source instead.
+
+That last point is the practical takeaway. Docs only help agents when something points agents at them.
+
+## 3. The gap I care about: agents don't show up in your RUM
+
+An experiment published during Web Performance Planet week (Chrome 158, 110 local trials) found that **WebMCP tool calls produced zero Event Timing entries**, even when they created ~200ms long frames. A real human click landing inside 260ms of tool work reported a 248ms INP, with the slowest script named only as `TimerHandler:setTimeout` — no link back to the agent tool that scheduled it.
+
+Translation: if agents are increasingly the ones operating your UI, your performance monitoring currently can't tell agent work from human interaction. That will need browser-level attribution.
+
+Cloudflare's experimental agent browser **Kitesurf** also shipped WebMCP updates on 2026-12-04 (tool events on `document.modelContext`, `waitForToolsUntil()`), so the surface is moving fast on both the browser and the runtime side.
+
+## 4. Where this leaves my own projects
+
+I don't ship a routing layer today. What I do take from this week:
+
+1. **Keep prompts, tool definitions, and model calls behind one module.** The router is coming to whatever you're building on — or to your competitor's.
+2. **Write docs for two audiences.** Humans skim; agents grep. This portfolio's [llms.txt endpoints](/blog/nextjs-portfolio-seo-og-llms) exist for exactly that reason.
+3. **Bundle skills with the project.** An `AGENTS.md` that points at the real docs beats 69 pages an agent has to discover.
+4. **Measure agent-driven load separately**, or your INP numbers will quietly start lying to you.
+
+Multi-model routing made the model interchangeable. The durable work is now in the harness around it.
