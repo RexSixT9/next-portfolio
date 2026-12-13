@@ -1,0 +1,164 @@
+---
+title: "Next.js 16.5 Go route handlers: sample code and folder structure"
+publishedAt: "2026-12-13"
+updatedAt: "2026-12-13"
+author: "Amal Raj K V"
+summary: "A working sample of Next.js 16.5 experimental Go support: enabling goRoutes, route.go examples for static and dynamic paths, the expected folder structure, and what the dev/build experience is actually like."
+image: "/projects/dealdrop.png"
+---
+
+Next.js 16.5 added experimental native language support, starting with Go. You can drop a `route.go` file into the App Router and Turbopack compiles it into a native executable served at that path — while the rest of your app stays TypeScript. Here's the sample code, the folder structure you should expect, and my experience running it.
+
+**Prerequisites:** Next.js 16.5+ (`npm install next@latest`), **Go 1.24+ on your `PATH`**, and Turbopack (Webpack is not supported). Background in my [Next.js 16.5 post](/blog/nextjs-16-5-latest-version).
+
+## 1. Enable Go routes
+
+```ts title="next.config.ts"
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  experimental: {
+    goRoutes: true,
+  },
+};
+
+export default nextConfig;
+```
+
+That's the whole config. Go is only required for `next dev` and `next build` — production (`next start` or `output: 'standalone'`) runs the compiled binary, so your server never needs a Go toolchain.
+
+## 2. Sample: a static Go route handler
+
+`route.go` follows the same file conventions as `route.ts`: the filename defines the path, and top-level functions define the HTTP methods.
+
+```go title="app/api/hello/route.go"
+package route
+
+import (
+    "encoding/json"
+    "net/http"
+)
+
+func GET(w http.ResponseWriter, r *http.Request) {
+    w.Header().Set("Content-Type", "application/json")
+    json.NewEncoder(w).Encode(map[string]string{"message": "Hello from Go!"})
+}
+
+func POST(w http.ResponseWriter, r *http.Request) {
+    var body map[string]any
+    if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+        http.Error(w, "bad request", http.StatusBadRequest)
+        return
+    }
+    w.WriteHeader(http.StatusCreated)
+    json.NewEncoder(w).Encode(map[string]any{"echo": body})
+}
+```
+
+Run `next dev` and open `/api/hello`. Supported methods are `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, and `OPTIONS` — `HEAD` falls back to `GET`, `OPTIONS` generates the `Allow` header, and anything unmatched returns `405`.
+
+## 3. Sample: a dynamic route with parameters
+
+```go title="app/api/users/[id]/route.go"
+package route
+
+import (
+    "fmt"
+    "net/http"
+)
+
+func GET(w http.ResponseWriter, r *http.Request) {
+    id := r.PathValue("id")
+    fmt.Fprintf(w, "user %s", id)
+}
+```
+
+Dynamic segments come from `r.PathValue("name")`; catch-all segments use the generated `ParamValues(r, "slug")` helper. Streaming works through `http.Flusher`, and client disconnects through `r.Context().Done()`. You can even declare static config the same way as `route.ts`:
+
+```go title="app/api/report/route.go"
+package route
+
+const MaxDuration = 30 // parsed statically by Turbopack
+```
+
+## 4. Expected folder structure
+
+Go and TypeScript routes live side by side — the mixing point is the App Router itself:
+
+```text
+my-app/
+├── app/
+│   ├── layout.tsx
+│   ├── page.tsx
+│   └── api/
+│       ├── hello/
+│       │   └── route.go            # GET/POST /api/hello        ← Go
+│       ├── users/
+│       │   ├── route.go            # GET/POST /api/users        ← Go
+│       │   └── [id]/
+│       │       └── route.go        # GET /api/users/:id         ← Go
+│       └── search/
+│           └── route.ts            # still TypeScript           ← Node.js
+├── proxy.go                        # optional: runs BEFORE routing
+├── go.mod                          # gets nextjs.org/go added automatically
+├── go.sum
+├── next.config.ts                  # experimental.goRoutes: true
+├── package.json
+└── .next/                          # Turbopack cache + compiled Go executables
+```
+
+Notes on the structure:
+
+- `route.go` goes **anywhere in `app/`** (or `src/app/`), using `package route`.
+- Each route directory compiles as an ordinary Go package: sibling `.go` files, local/`internal` imports, and `go:embed` all work.
+- `proxy.go` sits **next to `app/`**, not inside it, and cannot be combined with `proxy.ts`.
+- The project doesn't need a `go.mod` to start — `next dev`/`next build` manage the bundled `nextjs.org/go` module requirement for you once one exists.
+
+## 4b. Optional: a Go proxy sample
+
+```go title="proxy.go"
+package proxy
+
+import (
+    "net/http"
+    "nextjs.org/go/proxy"
+)
+
+var Config = proxy.Config{
+    Matcher: []proxy.Matcher{
+        {Source: "/account/:path*"},
+    },
+}
+
+func Proxy(w http.ResponseWriter, r *http.Request) {
+    if r.URL.Path == "/account/legacy" {
+        proxy.Rewrite(w, "/account/v2")
+        return
+    }
+    proxy.Next(w, proxy.WithRequestHeaders(r.Header.Clone()))
+}
+```
+
+`proxy.Next` continues routing, `proxy.Rewrite` redirects internally, and standard `net/http` calls handle redirects and direct responses.
+
+## 5. The dev/build experience
+
+What it felt like in practice:
+
+- **`next dev`** compiles each `route.go` individually with your local toolchain. On edit, Turbopack recompiles **only the changed route** (it tracks sibling files, local packages, and embedded assets) and reuses unchanged executables via Turbopack's filesystem cache plus Go's own build cache. Iteration stayed fast — Go's compile speed is why Vercel picked it first.
+- **`next build`** compiles every `route.go` directory into **one shared Go executable**. `next start` runs that single process for all Go routes; apps without Go routes don't need Go installed at all.
+- **Self-hosting** works with `output: 'standalone'` — the standalone build copies the compiled binary with its permissions preserved.
+- **Faster server:** `next start --experimental-new-server` uses the new Go-based server to invoke Go routes directly instead of forwarding through Node.js. Early benchmarks: **5,956 → 25,818 req/s (4.3×)**, p99 latency −59%, CPU per request −37%.
+- **Less CPU per request:** their production workload benchmark went from **23.412s → 4.546s** cumulative active CPU across 200 requests (**81% less**) moving the same handler from `route.ts` to `route.go`.
+
+## 6. Limits you should know before adopting it
+
+- Experimental: API can still change; Turbopack only (no Webpack).
+- Go routes **always execute dynamically** — no ISR, no `generateStaticParams`, no `output: 'export'`.
+- React rendering, Server Actions, and your existing `route.ts` handlers stay on Node.js.
+- Builds compile with CGO disabled for the build host's OS/arch.
+- `proxy.go` is App Router only and can't be mixed with `proxy.ts`.
+
+## Where I'd use it
+
+Webhooks, signature verification, streaming consumers, CPU-heavy endpoints — anything that is pure request/response with no React in the path. Everything else stays in TypeScript until there's a measured reason to move. The point of `route.go` is that the "second service" conversation is over: same repo, same router, same deploy.

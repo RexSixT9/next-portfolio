@@ -39,7 +39,7 @@ The catch: reading env vars dynamically (`process.env[variable]`) falls back to 
 
 ## 4. Experimental: Go route handlers and image safe mode
 
-- **Go routes:** drop a `route.go` next to your TypeScript routes and Turbopack compiles it into a native executable served at that path (needs Go 1.24+ and the `goRoutes` option). Experimental, but a strange and interesting boundary between App Router and native code.
+- **Go routes:** drop a `route.go` next to your TypeScript routes and Turbopack compiles it into a native executable served at that path (needs Go 1.24+ and the `goRoutes` option). Experimental, but a strange and interesting boundary between App Router and native code — I wrote up [sample code and the expected folder structure](/blog/nextjs-go-route-handlers-sample) separately.
 - **Image safe mode** (`experimental.imgOptSafeMode`): memory-safe decoders, process isolation, and a seccomp sandbox on Linux for processing untrusted images. Platforms with their own optimizer (like Vercel) may ignore it in production.
 
 ## 5. The part that forces an upgrade: December 15 security release
