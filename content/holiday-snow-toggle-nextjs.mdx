@@ -1,0 +1,73 @@
+---
+title: "Adding a performant holiday snow toggle to my Next.js portfolio"
+publishedAt: "2026-12-24"
+updatedAt: "2026-12-24"
+author: "Amal Raj K V"
+summary: "How I built a seasonal Christmas/New Year UI on a separate branch: react-snowfall on Canvas 2D, a one-time Radix Dialog on first load, a dock toggle, pre-paint state, and reduced-motion/visibility safeguards."
+image: "/projects/dealdrop.png"
+---
+
+I wanted a small Christmas / New Year layer for this portfolio — snow, a winter palette, a first-visit greeting — without making the site heavier or breaking the normal UI. Everything lives on its own branch (`feat/holiday-season-ui`) so the default site stays clean.
+
+**Project reference:** this portfolio ([r6t9.space](https://www.r6t9.space)), built with Next.js 16 App Router.
+
+## 1. Picking the snow library
+
+The key constraint was **one Canvas 2D loop, no DOM nodes per flake**. I chose [`react-snowfall@2.4.0`](https://github.com/cahilfoley/react-snowfall):
+
+- ~83 KB unpacked, one tiny dependency, React 19 peer support
+- tunable `snowflakeCount`, `radius`, `speed`, `wind`, `opacity`, `color`
+- exports `SnowfallCanvas` too, if I ever want imperative control
+
+Alternatives that animate individual DOM elements (or pull in WebGL shaders) were more weight than a portfolio needs. The existing `FlickeringGrid` in the header is already a canvas loop, so I **pause it while snow is active** — only one animation loop runs at any time.
+
+## 2. Client-only code splitting
+
+Next.js 16 requires `ssr: false` to live inside a Client Component, so the overlay is a `"use client"` wrapper around `next/dynamic`:
+
+```tsx
+"use client";
+
+import dynamic from "next/dynamic";
+
+const Snowfall = dynamic(() => import("react-snowfall"), { ssr: false });
+```
+
+The library never runs during SSR or prerender, stays out of the initial bundle, and cannot cause hydration mismatches. Flake count scales down on compact screens (45 vs 100), and color adapts to the resolved theme.
+
+## 3. One state, applied before first paint
+
+`HolidayProvider` owns `festiveEnabled`, persists it to `localStorage["festive-mode"]`, and toggles `.holiday` on `<html>`. The inline script in `layout.tsx` — the same pattern already used for dark mode — applies that class and the holiday favicon **before first paint**:
+
+```js
+var h0 = localStorage.getItem("festive-mode");
+var f = h0 === null ? ((m === 11 && day >= 20) || (m === 0 && day <= 5)) : h0 === "true";
+document.documentElement.classList.toggle("holiday", f);
+```
+
+Festive mode turns on automatically between **Dec 20 and Jan 5**, and the snowflake in the dock overrides it any day of the year. Since `.holiday` only adds a faint cool tint to the existing neutral tokens — keeping the exact same lightness and contrast — the winter theme blends seamlessly with the default light/dark design, with no layout shift and no hero badge.
+
+## 4. An initial-load popup with Radix Dialog
+
+The first-visit greeting uses `@radix-ui/react-dialog` — the same Radix family as the dock tooltips — rather than a hand-rolled modal:
+
+```tsx
+React.useEffect(() => {
+  if (!mounted) return;
+  if (window.sessionStorage.getItem("holiday-welcome-seen") === "1") return;
+  window.sessionStorage.setItem("holiday-welcome-seen", "1");
+  setOpen(true);
+}, [mounted]);
+```
+
+You get focus trapping, focus return, Escape/backdrop dismissal, `aria-modal`, and scroll-lock padding for free. The dialog uses the same `bg-card` / `border-border` surfaces as the rest of the site, adapts to small viewports (`max-h-[calc(100dvh-2rem)]`, full-width stacked buttons on mobile), and opens once per browser session after mount with **"Turn on snow"** / **"Not now"**.
+
+## 5. Performance and accessibility checklist
+
+- `pointer-events-none` + `aria-hidden="true"` on the snow canvas — the dock and links stay clickable
+- `prefers-reduced-motion: reduce` disables the snow outright and removes modal enter animations
+- `visibilitychange` unmounts the snow loop on hidden tabs
+- CSS-only modal animation (`opacity` + `transform`), no images, fixed-height greeting pill
+- Monochrome snowflake favicon variants for light/dark, selected via `media` alongside the existing icons
+
+The result is a seasonal layer that costs almost nothing when off, stays inside the frame budget when on, and can be removed by deleting one branch.

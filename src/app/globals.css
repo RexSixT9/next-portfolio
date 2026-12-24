@@ -255,8 +255,112 @@
   animation-fill-mode: both;
 }
 
+@keyframes holiday-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes holiday-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes holiday-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.holiday-overlay-enter {
+  animation: holiday-overlay-in 180ms ease-out both;
+}
+
+.holiday-dialog-enter {
+  animation: holiday-sheet-in 180ms ease-out both;
+}
+
+@media (min-width: 640px) {
+  .holiday-dialog-enter {
+    animation: holiday-dialog-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes festive-twinkle {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes festive-glow {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes festive-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+.festive-twinkle {
+  animation: festive-twinkle 3.2s ease-in-out infinite;
+}
+
+.festive-glow {
+  animation: festive-glow 3.2s ease-in-out infinite;
+  animation-delay: inherit;
+}
+
+.festive-sway {
+  transform-origin: top center;
+  animation: festive-sway 6s ease-in-out infinite;
+}
+
+.festive-secondary-bulb {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .festive-secondary-bulb {
+    display: block;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .blur-fade-in {
+  .blur-fade-in,
+  .holiday-overlay-enter,
+  .holiday-dialog-enter,
+  .festive-twinkle,
+  .festive-glow,
+  .festive-sway {
     animation: none;
   }
 }

@@ -13,6 +13,8 @@ interface FlickeringGridProps extends React.HTMLAttributes<HTMLDivElement> {
   height?: number
   className?: string
   maxOpacity?: number
+  /** Pause the animation loop (e.g. while another canvas animation is active). */
+  paused?: boolean
 }
 
 export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
@@ -24,6 +26,7 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
   height,
   className,
   maxOpacity = 0.3,
+  paused = false,
   ...props
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -177,7 +180,7 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
 
     let lastTime = 0
     const animate = (time: number) => {
-      if (!isInView) return
+      if (!isInView || paused) return
 
       const deltaTime = (time - lastTime) / 1000
       lastTime = time
@@ -219,7 +222,7 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
       resizeObserver.disconnect()
       intersectionObserver.disconnect()
     }
-  }, [setupCanvas, updateSquares, drawGrid, width, height, isInView])
+  }, [setupCanvas, updateSquares, drawGrid, width, height, isInView, paused])
 
   return (
     <div

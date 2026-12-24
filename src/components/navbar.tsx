@@ -1,4 +1,5 @@
 import { Dock, DockIcon } from "@/components/magicui/dock";
+import { HolidayDockItem } from "@/components/holiday/holiday-dock-item";
 import { ModeToggle } from "@/components/mode-toggle";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -78,6 +79,7 @@ export default function Navbar() {
           orientation="vertical"
           className="h-2/3 m-auto w-px bg-border"
         />
+        <HolidayDockItem />
         <Tooltip>
           <TooltipTrigger asChild>
             <ModeToggle />

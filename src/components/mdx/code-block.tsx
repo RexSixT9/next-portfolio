@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect, type ComponentProps } from "react";
-import { Copy, Check } from "lucide-react";
+import { Copy, Check, Snowflake } from "lucide-react";
 import { Button } from "../ui/button";
+import { useHoliday } from "@/components/holiday/holiday-provider";
 import { cn } from "@/lib/utils";
 
 type CodeBlockProps = ComponentProps<"pre">;
@@ -14,6 +15,7 @@ function extractLanguage(className?: string): string {
 }
 
 export function CodeBlock({ children, ...props }: CodeBlockProps) {
+  const { festiveEnabled, mounted } = useHoliday();
   const [copied, setCopied] = useState(false);
   const [{ html, className, title }, setRenderState] = useState<{
     html: string;
@@ -79,6 +81,12 @@ export function CodeBlock({ children, ...props }: CodeBlockProps) {
       >
         {title && (
           <div className="p-3 text-xs font-medium border-b border-border rounded-t-xl bg-muted/50 text-foreground">
+            {mounted && festiveEnabled && (
+              <Snowflake
+                aria-hidden="true"
+                className="mr-2 inline size-3.5 align-[-2px] text-muted-foreground"
+              />
+            )}
             {title}
           </div>
         )}
