@@ -23,8 +23,10 @@ export function ThemeFavicon() {
   const { festiveEnabled, mounted } = useHoliday();
 
   React.useEffect(() => {
-    if (!resolvedTheme) return;
-    applyFaviconTheme(resolvedTheme === "dark", mounted && festiveEnabled);
+    // Wait until holiday state is resolved so the pre-paint favicon isn't
+    // reset to the non-holiday variant for a frame during hydration.
+    if (!resolvedTheme || !mounted) return;
+    applyFaviconTheme(resolvedTheme === "dark", festiveEnabled);
   }, [resolvedTheme, festiveEnabled, mounted]);
 
   return null;

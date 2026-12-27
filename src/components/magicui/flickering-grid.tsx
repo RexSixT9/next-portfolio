@@ -174,15 +174,19 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
       const newHeight = height || container.clientHeight
       setCanvasSize({ width: newWidth, height: newHeight })
       gridParams = setupCanvas(canvas, newWidth, newHeight)
+      return gridParams
     }
 
-    updateCanvasSize()
+    gridParams = updateCanvasSize()
 
     let lastTime = 0
     const animate = (time: number) => {
       if (!isInView || paused) return
 
-      const deltaTime = (time - lastTime) / 1000
+      // Avoid a huge delta on the first frame / resume, which would flicker
+      // every square at once.
+      if (lastTime === 0) lastTime = time
+      const deltaTime = Math.min((time - lastTime) / 1000, 0.1)
       lastTime = time
 
       updateSquares(gridParams.squares, deltaTime)
@@ -214,7 +218,21 @@ export const FlickeringGrid: React.FC<FlickeringGridProps> = ({
     intersectionObserver.observe(canvas)
 
     if (isInView) {
-      animationFrameId = requestAnimationFrame(animate)
+      if (paused) {
+        // Keep a single static frame visible while another animation owns the
+        // frame budget, instead of leaving the canvas blank.
+        drawGrid(
+          ctx,
+          canvas.width,
+          canvas.height,
+          gridParams.cols,
+          gridParams.rows,
+          gridParams.squares,
+          gridParams.dpr
+        )
+      } else {
+        animationFrameId = requestAnimationFrame(animate)
+      }
     }
 
     return () => {

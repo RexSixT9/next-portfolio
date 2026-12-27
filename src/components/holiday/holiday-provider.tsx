@@ -12,18 +12,43 @@ export function isHolidayWindow(date: Date = new Date()): boolean {
   return (month === 11 && day >= 20) || (month === 0 && day <= 5);
 }
 
+/** New Year window: Dec 31 – Jan 5. */
+export function isNewYearWindow(date: Date = new Date()): boolean {
+  const month = date.getMonth();
+  const day = date.getDate();
+  return (month === 11 && day >= 31) || (month === 0 && day <= 5);
+}
+
+/** e.g. "2026 → 2027" — handles the Jan 1–5 side of the transition. */
+export function getNewYearTransition(date: Date = new Date()): {
+  from: number;
+  to: number;
+} {
+  const from = date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear();
+  return { from, to: from + 1 };
+}
+
 const noopSubscribe = () => () => {};
 
+// In-memory override so toggling still works when localStorage is blocked.
+let memoryFestiveValue: string | null | undefined = undefined;
+
 function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
+  const onStorage = () => {
+    // Cross-tab change: drop the local override and re-read storage.
+    memoryFestiveValue = undefined;
+    callback();
+  };
+  window.addEventListener("storage", onStorage);
   window.addEventListener(HOLIDAY_CHANGE_EVENT, callback);
   return () => {
-    window.removeEventListener("storage", callback);
+    window.removeEventListener("storage", onStorage);
     window.removeEventListener(HOLIDAY_CHANGE_EVENT, callback);
   };
 }
 
 function getStoredSnapshot(): string | null {
+  if (memoryFestiveValue !== undefined) return memoryFestiveValue;
   try {
     return window.localStorage.getItem(HOLIDAY_STORAGE_KEY);
   } catch {
@@ -45,6 +70,8 @@ interface HolidayContextValue {
   toggleFestive: () => void;
   /** False during SSR/hydration, true once client storage is resolved. */
   mounted: boolean;
+  /** True when the visitor has explicitly toggled festive mode on/off. */
+  hasExplicitPreference: boolean;
 }
 
 const HolidayContext = React.createContext<HolidayContextValue | null>(null);
@@ -63,21 +90,37 @@ export function HolidayProvider({ children }: { children: React.ReactNode }) {
   const festiveEnabled = mounted && isFestive(stored);
 
   const setFestiveEnabled = React.useCallback((enabled: boolean) => {
+    const nextValue = String(enabled);
+    memoryFestiveValue = nextValue;
     try {
-      window.localStorage.setItem(HOLIDAY_STORAGE_KEY, String(enabled));
+      window.localStorage.setItem(HOLIDAY_STORAGE_KEY, nextValue);
     } catch {
-      // Ignore storage errors; the event still updates this session.
+      // Ignore storage errors; the in-memory override still updates the UI.
     }
     window.dispatchEvent(new Event(HOLIDAY_CHANGE_EVENT));
   }, []);
 
   const toggleFestive = React.useCallback(() => {
-    setFestiveEnabled(!isFestive(getStoredSnapshot()));
-  }, [setFestiveEnabled]);
+    setFestiveEnabled(!festiveEnabled);
+  }, [festiveEnabled, setFestiveEnabled]);
+
+  const hasExplicitPreference = mounted && stored !== null;
 
   const value = React.useMemo(
-    () => ({ festiveEnabled, setFestiveEnabled, toggleFestive, mounted }),
-    [festiveEnabled, setFestiveEnabled, toggleFestive, mounted]
+    () => ({
+      festiveEnabled,
+      setFestiveEnabled,
+      toggleFestive,
+      mounted,
+      hasExplicitPreference,
+    }),
+    [
+      festiveEnabled,
+      setFestiveEnabled,
+      toggleFestive,
+      mounted,
+      hasExplicitPreference,
+    ]
   );
 
   return (

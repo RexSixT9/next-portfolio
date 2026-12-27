@@ -1,67 +1,11 @@
 "use client";
 
-import * as React from "react";
-import { cn } from "@/lib/utils";
-import { useHoliday } from "@/components/holiday/holiday-provider";
-
-type Point = { x: number; y: number };
-
-/** Parabolic catenary swags with bulbs spaced by arc length, not flat x. */
-function buildGarland(swags: number, bulbCount: number) {
-  const swagWidth = 1200 / swags;
-  const anchorY = 10;
-  const sag = 34;
-  const wireY = (x: number) => {
-    const t = (x % swagWidth) / (swagWidth / 2) - 1;
-    return anchorY + sag * (1 - t * t);
-  };
-
-  const points: Point[] = Array.from({ length: 601 }, (_, i) => {
-    const x = i * 2;
-    return { x, y: wireY(x) };
-  });
-  const wire = points
-    .map((p, i) => `${i === 0 ? "M" : "L"}${p.x} ${p.y.toFixed(1)}`)
-    .join(" ");
-
-  const cumulative = [0];
-  for (let i = 1; i < points.length; i++) {
-    cumulative[i] =
-      cumulative[i - 1] +
-      Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-  }
-  const total = cumulative[cumulative.length - 1];
-
-  const bulbs = Array.from({ length: bulbCount }, (_, i) => {
-    const target = (total * (i + 0.5)) / bulbCount;
-    let lo = 0;
-    let hi = cumulative.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (cumulative[mid] < target) lo = mid + 1;
-      else hi = mid;
-    }
-    const prev = points[Math.max(0, lo - 1)];
-    const curr = points[lo];
-    const span = cumulative[lo] - cumulative[lo - 1] || 1;
-    const ratio = (target - cumulative[lo - 1]) / span;
-    return {
-      x: prev.x + (curr.x - prev.x) * ratio,
-      y: prev.y + (curr.y - prev.y) * ratio,
-    };
-  });
-
-  const baubles = Array.from({ length: swags }, (_, i) => {
-    const x = (i + 0.5) * swagWidth;
-    return { x, y: wireY(x) };
-  });
-  const anchors = Array.from({ length: swags + 1 }, (_, i) => i * swagWidth);
-
-  return { wire, bulbs, baubles, anchors };
-}
-
-const mobileGarland = buildGarland(1, 10);
-const desktopGarland = buildGarland(3, 24);
+import {
+  isNewYearWindow,
+  useHoliday,
+} from "@/components/holiday/holiday-provider";
+import { FestiveGarland } from "@/components/holiday/festive-garland";
+import { useMediaQuery } from "@/components/holiday/use-media-query";
 
 const sparkles = [
   { left: "5%", top: "13%", delay: "0s", size: 12 },
@@ -71,95 +15,6 @@ const sparkles = [
   { left: "72%", top: "5%", delay: "1.8s", size: 7 },
   { left: "11%", top: "26%", delay: "2.2s", size: 7 },
 ];
-
-function isNewYearWindow(date: Date = new Date()): boolean {
-  const month = date.getMonth();
-  const day = date.getDate();
-  return (month === 11 && day >= 31) || (month === 0 && day <= 5);
-}
-
-type GarlandData = ReturnType<typeof buildGarland>;
-
-function Garland({
-  data,
-  className,
-}: {
-  data: GarlandData;
-  className?: string;
-}) {
-  return (
-    <div className={cn("absolute inset-x-0 top-0 h-20 w-full", className)}>
-      <svg
-        className="absolute inset-0 h-full w-full"
-        viewBox="0 0 1200 80"
-        preserveAspectRatio="none"
-        fill="none"
-      >
-        <path
-          d={data.wire}
-          stroke="var(--muted-foreground)"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-          vectorEffect="non-scaling-stroke"
-          opacity="0.65"
-        />
-      </svg>
-      {data.anchors.map((x) => (
-        <span
-          key={x}
-          className="absolute size-1.5 -translate-x-1/2 rounded-full bg-muted-foreground/70"
-          style={{ left: `${(x / 1200) * 100}%`, top: "9px" }}
-        />
-      ))}
-      {data.bulbs.map((bulb, i) => (
-        <span
-          key={i}
-          className={cn(
-            "festive-twinkle absolute -translate-x-1/2",
-            i % 2 === 1 && "festive-secondary-bulb"
-          )}
-          style={{
-            left: `${(bulb.x / 1200) * 100}%`,
-            top: `${bulb.y}px`,
-            animationDelay: `${(i % 8) * 0.4}s`,
-          }}
-        >
-          <span className="mx-auto block h-2 w-px bg-muted-foreground/70" />
-          <span className="relative mx-auto flex size-2.5 items-center justify-center rounded-full bg-muted-foreground/80 ring-1 ring-foreground/20">
-            <span className="festive-glow absolute -inset-1.5 rounded-full bg-[#fde68a]/40" />
-            <span className="relative size-1.5 rounded-full bg-[#fde68a] shadow-[0_0_5px_rgba(253,230,138,0.65)]" />
-          </span>
-        </span>
-      ))}
-      {data.baubles.map((bauble, i) => (
-        <span
-          key={bauble.x}
-          className="festive-sway absolute -translate-x-1/2"
-          style={{
-            left: `${(bauble.x / 1200) * 100}%`,
-            top: `${bauble.y}px`,
-            animationDelay: `${i * -1.7}s`,
-          }}
-        >
-          <span className="mx-auto block h-3.5 w-px bg-muted-foreground/70" />
-          <span className="relative mx-auto mt-0.5 flex size-5 items-center justify-center rounded-full border border-foreground/55 bg-card shadow-sm">
-            <span className="absolute -top-1 size-1.5 rounded-sm bg-muted-foreground/80" />
-            <span className="size-1.5 rounded-full bg-[#fde68a]/80" />
-          </span>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-function FestiveLights() {
-  return (
-    <>
-      <Garland data={mobileGarland} className="sm:hidden" />
-      <Garland data={desktopGarland} className="hidden sm:block" />
-    </>
-  );
-}
 
 function SantaStick() {
   const cane = "M25 212 L25 50 A25 25 0 0 1 75 50 L75 70";
@@ -331,25 +186,21 @@ function NewYearSparkles() {
 }
 
 export function FestiveDecor() {
-  const { festiveEnabled, mounted } = useHoliday();
-  const [reducedMotion, setReducedMotion] = React.useState(false);
+  const { festiveEnabled, mounted, hasExplicitPreference } = useHoliday();
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
-  React.useEffect(() => {
-    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setReducedMotion(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
+  if (!mounted || !festiveEnabled) return null;
 
-  if (!mounted || !festiveEnabled || reducedMotion) return null;
+  // Reduced-motion visitors still see the decorations, but the garland is
+  // static unless they explicitly turned festive mode on from the dock.
+  const animated = !reducedMotion || hasExplicitPreference;
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
     >
-      <FestiveLights />
+      <FestiveGarland animated={animated} />
       <HollySprig />
       <SantaStick />
       <StockingOrnament />

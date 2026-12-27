@@ -3,8 +3,8 @@ import { withContentCollections } from "@content-collections/next";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // Allows viewing the dev server from this LAN address (dev only).
-  allowedDevOrigins: ["192.168.1.6"],
+  // Allows viewing the dev server from these LAN addresses (dev only).
+  allowedDevOrigins: ["192.168.1.5", "192.168.1.6"],
   images: {
     formats: ["image/avif", "image/webp"],
   },

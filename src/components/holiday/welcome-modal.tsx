@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { useHoliday } from "@/components/holiday/holiday-provider";
+import { isHolidayWindow, useHoliday } from "@/components/holiday/holiday-provider";
 import { getServerSnapshot, getSeenSnapshot } from "@/components/holiday/welcome-storage";
 
 // Keeps the Radix Dialog runtime out of the initial bundle for returning visitors.
@@ -13,6 +13,10 @@ const WelcomeDialog = dynamic(
 
 const noopSubscribe = () => () => {};
 
+function getInHolidayWindow(): boolean {
+  return isHolidayWindow();
+}
+
 export function WelcomeModal() {
   const { mounted } = useHoliday();
   const seen = React.useSyncExternalStore(
@@ -20,9 +24,15 @@ export function WelcomeModal() {
     getSeenSnapshot,
     getServerSnapshot
   );
+  const inHolidayWindow = React.useSyncExternalStore(
+    noopSubscribe,
+    getInHolidayWindow,
+    () => false
+  );
   const [dismissed, setDismissed] = React.useState(false);
 
-  if (!mounted || seen || dismissed) return null;
+  // Only greet visitors during the seasonal window, not year-round.
+  if (!mounted || !inHolidayWindow || seen || dismissed) return null;
 
   return <WelcomeDialog onDismiss={() => setDismissed(true)} />;
 }

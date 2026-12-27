@@ -320,16 +320,6 @@
   }
 }
 
-@keyframes festive-sway {
-  0%,
-  100% {
-    transform: rotate(-2deg);
-  }
-  50% {
-    transform: rotate(2deg);
-  }
-}
-
 .festive-twinkle {
   animation: festive-twinkle 3.2s ease-in-out infinite;
 }
@@ -339,28 +329,12 @@
   animation-delay: inherit;
 }
 
-.festive-sway {
-  transform-origin: top center;
-  animation: festive-sway 6s ease-in-out infinite;
-}
-
-.festive-secondary-bulb {
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .festive-secondary-bulb {
-    display: block;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .blur-fade-in,
   .holiday-overlay-enter,
   .holiday-dialog-enter,
   .festive-twinkle,
-  .festive-glow,
-  .festive-sway {
+  .festive-glow {
     animation: none;
   }
 }
