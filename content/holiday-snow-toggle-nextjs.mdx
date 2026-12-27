@@ -1,0 +1,83 @@
+---
+title: "Adding a performant holiday snow toggle to my Next.js portfolio"
+publishedAt: "2026-12-24"
+updatedAt: "2026-12-28"
+author: "Amal Raj K V"
+summary: "How I built a seasonal Christmas/New Year UI on a separate branch: a dependency-free Canvas 2D snow loop, a rope-and-pendulum garland, a one-time Radix Dialog on first load, a dock toggle, pre-paint state, and reduced-motion/visibility safeguards."
+image: "/projects/dealdrop.png"
+---
+
+I wanted a small Christmas / New Year layer for this portfolio — snow, subtle festive decorations, a first-visit greeting — without making the site heavier or changing the normal UI. Everything lives on its own branch (`feat/holiday-season-ui`) so the default site stays clean.
+
+**Project reference:** this portfolio ([r6t9.space](https://www.r6t9.space)), built with Next.js 16 App Router.
+
+## 1. Picking the snow approach
+
+The key constraint was **one Canvas 2D loop, no DOM nodes per flake**. I started with [`react-snowfall`](https://github.com/cahilfoley/react-snowfall), but ended up replacing it with a small `SnowfallCanvas` component (~200 lines) for three reasons:
+
+- **Zero extra dependency** — no bundle weight and nothing to keep compatible with future React releases
+- **Reduced-motion support** — the library had no concept of a static snowfall, which turned out to matter a lot (see section 2)
+- **A little interaction** — moving the pointer past the flakes pushes them with a soft wake, and a custom loop made that trivial
+
+It is still one loop for the whole page: flakes are plain objects drawn as arcs, DPR is capped at 2, the canvas resizes through `ResizeObserver` (scaling flake positions rather than regenerating them), and a first frame is painted synchronously in the effect so there is never a blank canvas while `requestAnimationFrame` warms up. Flake count scales from 46 on phones to 104 on desktop, and the color follows the resolved theme (white on dark, soft sky blue on light).
+
+## 2. Desktop snow that never appeared
+
+On desktop the snow was invisible while it worked on my phone, and the reason was simple: the overlay returned `null` whenever `prefers-reduced-motion: reduce` matched, and Windows/Chromium on this machine reports `reduce` by default. Phones usually report `no-preference`, which is why mobile looked fine.
+
+Hiding the whole layer was the wrong trade-off. Motion and visibility are separate decisions:
+
+- Under reduced motion, the snow and garland still render — as a **static** scene with no animation loop
+- Toggling festive mode on explicitly from the dock counts as consent for the gentler animations: gentle drift and slow sway, with no pointer wake
+- Everyone else gets the full experience: wind, pointer wake, and plucks
+
+A `hasExplicitPreference` flag on `HolidayProvider` distinguishes "auto-enabled because it is December" from "the visitor turned this on", and the toggle state now always matches what is on screen.
+
+## 3. One state, applied before first paint
+
+`HolidayProvider` owns `festiveEnabled`, persists it to `localStorage["festive-mode"]`, and exposes it through context. The inline script in `layout.tsx` — the same pattern already used for dark mode — computes the same window **before first paint** and switches the holiday favicon without a flash:
+
+```js
+var h0 = localStorage.getItem("festive-mode");
+var f = h0 === null ? ((m === 11 && day >= 20) || (m === 0 && day <= 5)) : h0 === "true";
+// f toggles the holiday favicon media queries
+```
+
+Storage access is wrapped so blocked `localStorage`/`sessionStorage` falls back to memory instead of breaking the theme script or toggle, and a `storage` listener keeps other open tabs in sync. Festive mode turns on automatically between **Dec 20 and Jan 5**, and the snowflake in the dock overrides it any day of the year.
+
+No CSS tokens are overridden: cards, badges, and skill listings keep their exact default borders, colors, and spacing. Snow mode only mounts additive, token-colored decorations inside a `pointer-events-none`, `print:hidden` overlay with no layout shift: a physics garland, a monochrome candy-cane staff, a holly sprig, a stocking, a frost edge, and New Year sparkles.
+
+## 4. A garland with actual rope physics
+
+The first garland was a static SVG with CSS-swayed bulbs, and it showed: sharp cusps where swags met, anchor dots clipped at the viewport edges, and no reaction to anything. The rewrite uses a Verlet integration rope instead:
+
+- Each swag's rest length comes from the exact catenary for its span and sag, so the rope starts at equilibrium with no drop-in; constraints keep every segment at its rest length
+- Anchors are inset from the viewport edges (26px on desktop, 14px on phones) so the hook rings are never half-clipped — three swags on desktop, one compact swag on mobile sized to stay above the navbar logo
+- Bulbs are spaced by arc length along the rope, each with a damped pendulum hanging from its moving pivot; baubles sit at each swag's centre with heavier, slower swings
+- Slow ambient wind sways the rope, fast pointer movement across the top sends a gust through the nearby nodes, and a click or tap on the wire plucks it so the ornaments bounce and settle
+
+The physics runs in a single `requestAnimationFrame` loop that writes `d` and `transform` through refs — **zero React re-renders per frame**, no React state for animation. Off-screen tabs pause the loop, layout is recomputed only on resize or breakpoint change, and reduced-motion visitors get the same pre-settled scene as a static render (with only the CSS bulb twinkle, which is disabled by the reduced-motion media query).
+
+## 5. An initial-load popup with Radix Dialog
+
+The first-visit greeting uses `@radix-ui/react-dialog` — the same Radix family as the dock tooltips — rather than a hand-rolled modal:
+
+```tsx
+const WelcomeDialog = dynamic(
+  () => import("@/components/holiday/welcome-dialog").then((m) => m.WelcomeDialog),
+  { ssr: false }
+);
+```
+
+The dialog itself is lazy-loaded, so returning visitors never download the Radix runtime, while first-time visitors load it asynchronously after hydration. You get focus trapping, focus return, Escape/backdrop dismissal, `aria-modal`, and scroll-lock padding for free. It uses the same `bg-card` / `border-border` surfaces as the rest of the site, becomes a bottom sheet with safe-area padding on phones (`inset-x-0 bottom-0`), and switches to a perfectly centered dialog on `sm+` via `sm:inset-0 sm:m-auto sm:h-fit` — no transform-based centering that the enter animation could disturb. It only appears during the Dec 20 – Jan 5 window, once per browser session (with an in-memory fallback when `sessionStorage` is unavailable), with **"Turn on snow"** / **"Not now"** (or **"Keep the snow"** / **"Turn it off"** when festive mode is already active). The heading computes the year transition dynamically, so it reads 2027 before New Year's and still works on January 1–5.
+
+## 6. Performance and accessibility checklist
+
+- `pointer-events-none` + `aria-hidden="true"` on the snow canvas and decorative overlay — the dock and links stay clickable; pointer listeners are passive and registered on `window`, so the garland reacts without stealing a single click
+- `prefers-reduced-motion: reduce` swaps the snow and garland to static renders with no animation loop, and removes modal enter animations and bulb twinkle
+- `visibilitychange` unmounts the snow overlay and pauses the garland loop on hidden tabs
+- CSS-only twinkle animations use `opacity` + `transform` on a handful of bulbs, no images, no animated blur or backdrop filters
+- `loading="eager"` + `fetchPriority="high"` on the above-the-fold logos, replacing the deprecated `priority` prop
+- Monochrome snowflake favicon variants for light/dark, selected via `media` alongside the existing icons
+
+The result is a seasonal layer that costs almost nothing when off, stays inside the frame budget when on, and can be removed by deleting one branch.

@@ -1,4 +1,9 @@
 import Navbar from "@/components/navbar";
+import { AmbientGrid } from "@/components/holiday/ambient-grid";
+import { FestiveDecor } from "@/components/holiday/festive-decor";
+import { HolidayProvider } from "@/components/holiday/holiday-provider";
+import { SnowfallOverlay } from "@/components/holiday/snowfall-overlay";
+import { WelcomeModal } from "@/components/holiday/welcome-modal";
 import { ThemeFavicon } from "@/components/theme-favicon";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,7 +14,6 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Image from "next/image";
 import Link from "next/link";
 import "./globals.css";
-import { FlickeringGrid } from "@/components/magicui/flickering-grid";
 
 const geist = Geist({
   subsets: ["latin"],
@@ -50,6 +54,18 @@ export const metadata: Metadata = {
         sizes: "any",
         type: "image/x-icon",
         media: "(prefers-color-scheme: dark)",
+      },
+      {
+        url: "/favicon-holiday-light.svg",
+        sizes: "any",
+        type: "image/svg+xml",
+        media: "not all",
+      },
+      {
+        url: "/favicon-holiday-dark.svg",
+        sizes: "any",
+        type: "image/svg+xml",
+        media: "not all",
       },
     ],
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
@@ -136,10 +152,12 @@ const websiteSchema = {
 
 const THEME_STORAGE_KEY = "theme";
 const DEFAULT_THEME = "light";
+const HOLIDAY_STORAGE_KEY = "festive-mode";
 
-// Applies the stored theme before first paint. next-themes handles subsequent
-// changes, but its own script is inert here to avoid React 19 hoisting it.
-const themeScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";var l=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<l.length;i++){var h=l[i].getAttribute("href")||"";if(h.indexOf("favicon-dark")>-1)l[i].media=d?"all":"not all";else if(h.indexOf("favicon-light")>-1)l[i].media=d?"not all":"all"}}catch(e){}})()`;
+// Applies the stored theme and festive mode before first paint. next-themes
+// handles subsequent theme changes, but its own script is inert here to avoid
+// React 19 hoisting it.
+const themeScript = `(function(){function g(k){try{return localStorage.getItem(k)}catch(e){return null}}try{var t=g("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";var h0=g("${HOLIDAY_STORAGE_KEY}");var n=new Date(),m=n.getMonth(),day=n.getDate();var f=h0===null?((m===11&&day>=20)||(m===0&&day<=5)):h0==="true";var l=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<l.length;i++){var h=l[i].getAttribute("href")||"";if(h.indexOf("favicon-holiday-light")>-1)l[i].media=f&&!d?"all":"not all";else if(h.indexOf("favicon-holiday-dark")>-1)l[i].media=f&&d?"all":"not all";else if(h.indexOf("favicon-dark")>-1)l[i].media=d?"all":"not all";else if(h.indexOf("favicon-light")>-1)l[i].media=d?"not all":"all"}}catch(e){}})()`;
 
 export default function RootLayout({
   children,
@@ -180,48 +198,47 @@ export default function RootLayout({
           defaultTheme={DEFAULT_THEME}
           storageKey={THEME_STORAGE_KEY}
         >
-          <ThemeFavicon />
-          <TooltipProvider delayDuration={0}>
-            <div className="absolute inset-0 top-0 left-0 right-0 h-25 overflow-hidden z-0">
-              <FlickeringGrid
-                className="h-full w-full"
-                squareSize={2}
-                gridGap={2}
-                style={{
-                  maskImage: "linear-gradient(to bottom, black, transparent)",
-                  WebkitMaskImage: "linear-gradient(to bottom, black, transparent)",
-                }}
-              />
-            </div>
-            <div className="relative z-10 max-w-2xl mx-auto py-12 pb-24 sm:py-24 px-6">
-              <header className="mb-10 flex h-8 items-center">
-                <Link
-                  href="/"
-                  aria-label={`${DATA.name} home`}
-                  className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                >
-                  <Image
-                    src="/brand/logo-light.png"
-                    alt=""
-                    width={1558}
-                    height={512}
-                    sizes="98px"
-                    className="h-8 w-auto dark:hidden"
-                  />
-                  <Image
-                    src="/brand/logo-dark.png"
-                    alt=""
-                    width={1558}
-                    height={512}
-                    sizes="98px"
-                    className="hidden h-8 w-auto dark:block"
-                  />
-                </Link>
-              </header>
-              {children}
-            </div>
-            <Navbar />
-          </TooltipProvider>
+          <HolidayProvider>
+            <ThemeFavicon />
+            <TooltipProvider delayDuration={0}>
+              <AmbientGrid />
+              <FestiveDecor />
+              <SnowfallOverlay />
+              <WelcomeModal />
+              <div className="relative z-10 max-w-2xl mx-auto py-12 pb-24 sm:py-24 px-6">
+                <header className="mb-10 flex h-8 items-center">
+                  <Link
+                    href="/"
+                    aria-label={`${DATA.name} home`}
+                    className="inline-flex rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <Image
+                      src="/brand/logo-light.png"
+                      alt=""
+                      width={1558}
+                      height={512}
+                      sizes="98px"
+                      loading="eager"
+                      fetchPriority="high"
+                      className="h-8 w-auto dark:hidden"
+                    />
+                    <Image
+                      src="/brand/logo-dark.png"
+                      alt=""
+                      width={1558}
+                      height={512}
+                      sizes="98px"
+                      loading="eager"
+                      fetchPriority="high"
+                      className="hidden h-8 w-auto dark:block"
+                    />
+                  </Link>
+                </header>
+                {children}
+              </div>
+              <Navbar />
+            </TooltipProvider>
+          </HolidayProvider>
         </ThemeProvider>
       </body>
     </html>

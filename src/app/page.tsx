@@ -98,7 +98,7 @@ export default function Page() {
                   width={128}
                   height={128}
                   sizes="(max-width: 768px) 96px, 128px"
-                  priority
+                  loading="eager"
                   className="aspect-square h-auto w-24 rounded-full object-cover md:w-32"
                 />
                 <AvatarFallback>{DATA.initials}</AvatarFallback>

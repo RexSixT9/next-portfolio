@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { FlickeringGrid } from "@/components/magicui/flickering-grid";
+import { AmbientContactGrid } from "@/components/holiday/ambient-contact-grid";
+import { FestiveGiftAccent } from "@/components/holiday/festive-gift-accent";
+import { NewYearNote } from "@/components/holiday/new-year-note";
 import { DATA } from "@/data/resume";
 
 export default function ContactSection() {
@@ -9,20 +11,16 @@ export default function ContactSection() {
         <span className="text-background text-sm font-medium">Contact</span>
       </div>
       <div className="absolute inset-0 top-0 left-0 right-0 h-1/2 rounded-xl overflow-hidden">
-        <FlickeringGrid
-          className="h-full w-full"
-          squareSize={2}
-          gridGap={2}
-          style={{
-            maskImage: "linear-gradient(to bottom, black, transparent)",
-            WebkitMaskImage: "linear-gradient(to bottom, black, transparent)",
-          }}
-        />
+        <AmbientContactGrid />
       </div>
       <div className="relative flex flex-col items-center gap-4 text-center">
-        <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">
-          Get in Touch
-        </h2>
+        <div className="relative">
+          <FestiveGiftAccent />
+          <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">
+            Get in Touch
+          </h2>
+        </div>
+        <NewYearNote />
         <p className="mx-auto max-w-lg text-muted-foreground text-balance">
           Want to chat? Shoot me an email at{" "}
           <Link
