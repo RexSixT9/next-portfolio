@@ -8,12 +8,16 @@ import { cn } from "@/lib/utils";
 
 type ModeToggleProps = React.ComponentPropsWithoutRef<typeof Button>;
 
+const noopSubscribe = () => () => {};
+
 const ModeToggle = React.forwardRef<HTMLButtonElement, ModeToggleProps>(
   ({ className, onClick, ...props }, ref) => {
     const { resolvedTheme, setTheme } = useTheme();
-    const [mounted, setMounted] = React.useState(false);
-
-    React.useEffect(() => setMounted(true), []);
+    const mounted = React.useSyncExternalStore(
+      noopSubscribe,
+      () => true,
+      () => false
+    );
 
     const isDark = resolvedTheme === "dark";
 

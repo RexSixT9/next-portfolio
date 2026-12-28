@@ -1,36 +1,39 @@
 "use client";
 
 import * as React from "react";
+import { useHoliday } from "@/components/holiday/holiday-provider";
 import {
   getNewYearTransition,
   isNewYearWindow,
-  useHoliday,
-} from "@/components/holiday/holiday-provider";
+} from "@/components/holiday/season";
 
 const noopSubscribe = () => () => {};
 
-function getClientSnapshot(): boolean {
-  return isNewYearWindow();
+type NotePhase = "off" | "eve" | "new-year";
+
+function getPhaseSnapshot(): NotePhase {
+  if (!isNewYearWindow()) return "off";
+  return new Date().getMonth() === 0 ? "new-year" : "eve";
 }
 
-function getServerSnapshot(): boolean {
-  return false;
+function getServerSnapshot(): NotePhase {
+  return "off";
 }
 
 export function NewYearNote() {
   const { festiveEnabled, mounted } = useHoliday();
-  const inWindow = React.useSyncExternalStore(
+  const phase = React.useSyncExternalStore(
     noopSubscribe,
-    getClientSnapshot,
+    getPhaseSnapshot,
     getServerSnapshot
   );
 
-  if (!mounted || !festiveEnabled || !inWindow) return null;
+  if (!mounted || !festiveEnabled || phase === "off") return null;
 
   const { from, to } = getNewYearTransition();
   return (
     <p className="mt-2 text-xs text-muted-foreground">
-      {from} → {to} · Happy New Year
+      {from} → {to} · {phase === "new-year" ? "Happy New Year" : `Hello ${to}`}
     </p>
   );
 }

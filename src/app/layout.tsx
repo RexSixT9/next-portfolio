@@ -2,6 +2,7 @@ import Navbar from "@/components/navbar";
 import { AmbientGrid } from "@/components/holiday/ambient-grid";
 import { FestiveDecor } from "@/components/holiday/festive-decor";
 import { HolidayProvider } from "@/components/holiday/holiday-provider";
+import { SEASON_SCRIPT_CONDITION } from "@/components/holiday/season";
 import { SnowfallOverlay } from "@/components/holiday/snowfall-overlay";
 import { WelcomeModal } from "@/components/holiday/welcome-modal";
 import { ThemeFavicon } from "@/components/theme-favicon";
@@ -151,13 +152,13 @@ const websiteSchema = {
 };
 
 const THEME_STORAGE_KEY = "theme";
-const DEFAULT_THEME = "light";
+const DEFAULT_THEME = "dark";
 const HOLIDAY_STORAGE_KEY = "festive-mode";
 
 // Applies the stored theme and festive mode before first paint. next-themes
 // handles subsequent theme changes, but its own script is inert here to avoid
 // React 19 hoisting it.
-const themeScript = `(function(){function g(k){try{return localStorage.getItem(k)}catch(e){return null}}try{var t=g("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";var h0=g("${HOLIDAY_STORAGE_KEY}");var n=new Date(),m=n.getMonth(),day=n.getDate();var f=h0===null?((m===11&&day>=20)||(m===0&&day<=5)):h0==="true";var l=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<l.length;i++){var h=l[i].getAttribute("href")||"";if(h.indexOf("favicon-holiday-light")>-1)l[i].media=f&&!d?"all":"not all";else if(h.indexOf("favicon-holiday-dark")>-1)l[i].media=f&&d?"all":"not all";else if(h.indexOf("favicon-dark")>-1)l[i].media=d?"all":"not all";else if(h.indexOf("favicon-light")>-1)l[i].media=d?"not all":"all"}}catch(e){}})()`;
+const themeScript = `(function(){function g(k){try{return localStorage.getItem(k)}catch(e){return null}}try{var t=g("${THEME_STORAGE_KEY}")||"${DEFAULT_THEME}";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";var h0=g("${HOLIDAY_STORAGE_KEY}");var n=new Date(),m=n.getMonth(),day=n.getDate();var f=h0===null?${SEASON_SCRIPT_CONDITION}:h0==="true";var l=document.querySelectorAll('link[rel="icon"]');for(var i=0;i<l.length;i++){var h=l[i].getAttribute("href")||"";if(h.indexOf("favicon-holiday-light")>-1)l[i].media=f&&!d?"all":"not all";else if(h.indexOf("favicon-holiday-dark")>-1)l[i].media=f&&d?"all":"not all";else if(h.indexOf("favicon-dark")>-1)l[i].media=d?"all":"not all";else if(h.indexOf("favicon-light")>-1)l[i].media=d?"not all":"all"}}catch(e){}})()`;
 
 export default function RootLayout({
   children,

@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { isHolidayWindow, useHoliday } from "@/components/holiday/holiday-provider";
+import { useHoliday } from "@/components/holiday/holiday-provider";
+import { isSeasonWindow } from "@/components/holiday/season";
 import { getServerSnapshot, getSeenSnapshot } from "@/components/holiday/welcome-storage";
 
 // Keeps the Radix Dialog runtime out of the initial bundle for returning visitors.
@@ -14,7 +15,7 @@ const WelcomeDialog = dynamic(
 const noopSubscribe = () => () => {};
 
 function getInHolidayWindow(): boolean {
-  return isHolidayWindow();
+  return isSeasonWindow();
 }
 
 export function WelcomeModal() {

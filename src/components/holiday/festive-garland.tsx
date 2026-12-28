@@ -3,41 +3,66 @@
 import * as React from "react";
 
 const HEIGHT = 116;
-const FIXED_DT = 1 / 60;
+const SUBSTEP_DT = 1 / 120;
+const MAX_SUBSTEPS = 6;
 const GRAVITY = 600;
-const CONSTRAINT_PASSES = 48;
+const CONSTRAINT_PASSES = 24;
 
-/** Vertical proportions per breakpoint. Mobile stays above the navbar logo. */
-const DESKTOP_METRICS = {
-  anchorY: 14,
-  sag: 28,
-  segments: 12,
-  bulbLength: 17,
-  baubleLength: 20,
-};
-const MOBILE_METRICS = {
-  anchorY: 6,
-  sag: 6,
-  segments: 8,
-  bulbLength: 13,
-  baubleLength: 14,
-};
+/**
+ * Layout tiers chosen from the container width. Anchor insets keep the hook
+ * rings fully visible; the compact mobile swag sits above the navbar logo.
+ */
+const TIERS = [
+  {
+    anchorY: 6,
+    sag: 6,
+    segments: 8,
+    bulbLength: 13,
+    inset: 14,
+    swags: 1,
+    spacing: 50,
+    gustRadius: 96,
+    pluckRadius: 96,
+    grabRadius: 30,
+  },
+  {
+    anchorY: 10,
+    sag: 16,
+    segments: 10,
+    bulbLength: 15,
+    inset: 20,
+    swags: 2,
+    spacing: 54,
+    gustRadius: 130,
+    pluckRadius: 130,
+    grabRadius: 38,
+  },
+  {
+    anchorY: 14,
+    sag: 28,
+    segments: 12,
+    bulbLength: 17,
+    inset: 26,
+    swags: 3,
+    spacing: 60,
+    gustRadius: 170,
+    pluckRadius: 170,
+    grabRadius: 46,
+  },
+] as const;
 
 type BulbTone = { glass: string; edge: string; glow: string };
 
+/** New Year palette: champagne gold, icy blue and warm ivory. */
 const BULB_TONES: BulbTone[] = [
-  { glass: "#fef3c7", edge: "#fbbf24", glow: "253, 230, 138" }, // warm gold
-  { glass: "#fecdd3", edge: "#fb7185", glow: "251, 113, 133" }, // muted rose
-  { glass: "#bbf7d0", edge: "#4ade80", glow: "134, 239, 172" }, // pine green
+  { glass: "#fef3c7", edge: "#fbbf24", glow: "253, 230, 138" },
+  { glass: "#dbeafe", edge: "#60a5fa", glow: "147, 197, 253" },
+  { glass: "#fff7ed", edge: "#fdba74", glow: "254, 215, 170" },
 ];
 
-const BAUBLE_TONES = [
-  { glass: "#f7d48b", edge: "#b45309" }, // champagne
-  { glass: "#fca5a5", edge: "#9f1239" }, // cranberry
-  { glass: "#86efac", edge: "#166534" }, // forest
-];
+type Point = { x: number; y: number };
 
-type NodeSpec = { x: number; y: number; pinned: boolean };
+type NodeSpec = Point & { pinned: boolean };
 
 type SwagSpec = {
   nodes: NodeSpec[];
@@ -45,10 +70,11 @@ type SwagSpec = {
 };
 
 type OrnamentSpec = {
-  kind: "bulb" | "bauble";
   swag: number;
+  /** Bezier segment index on the drawn wire. */
   seg: number;
-  t: number;
+  /** Parameter within that Bezier segment (0–1). */
+  u: number;
   length: number;
   theta: number;
   phase: number;
@@ -60,21 +86,23 @@ type OrnamentSpec = {
 
 type Layout = {
   width: number;
-  desktop: boolean;
+  tier: number;
   swags: SwagSpec[];
-  anchors: { x: number; y: number }[];
+  anchors: Point[];
   ornaments: OrnamentSpec[];
   paths: string[];
 };
 
-type SimNode = { x: number; y: number; px: number; py: number; pinned: boolean };
+type SimNode = Point & { px: number; py: number; pinned: boolean };
 type SimSwag = { nodes: SimNode[]; rest: number[] };
 type SimOrnament = {
   spec: OrnamentSpec;
   theta: number;
   omega: number;
-  prevPivotX: number;
-  prevPivotVx: number;
+  prevX: number;
+  prevY: number;
+  prevVx: number;
+  prevVy: number;
 };
 type Sim = { swags: SimSwag[]; ornaments: SimOrnament[] };
 
@@ -90,37 +118,51 @@ type PointerState = {
   inZone: boolean;
 };
 
+type Grab = { swag: number; node: number; offsetX: number; offsetY: number };
+
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Cubic Bezier control points for the Catmull-Rom segment between i and i+1. */
+function segmentControls(nodes: readonly { x: number; y: number }[], seg: number) {
+  const p1 = nodes[seg];
+  const p2 = nodes[seg + 1];
+  const p0 = nodes[seg - 1] ?? p1;
+  const p3 = nodes[seg + 2] ?? p2;
+  return {
+    p1,
+    p2,
+    cp1x: p1.x + (p2.x - p0.x) / 6,
+    cp1y: p1.y + (p2.y - p0.y) / 6,
+    cp2x: p2.x - (p3.x - p1.x) / 6,
+    cp2y: p2.y - (p3.y - p1.y) / 6,
+  };
+}
+
 /** Smooth cubic path through rope nodes (Catmull-Rom → Bezier per swag). */
-function smoothPath(nodes: { x: number; y: number }[]) {
+function smoothPath(nodes: readonly { x: number; y: number }[]) {
   if (nodes.length < 2) return "";
   let d = `M${nodes[0].x.toFixed(1)} ${nodes[0].y.toFixed(1)}`;
   for (let i = 0; i < nodes.length - 1; i++) {
-    const p0 = nodes[i - 1] ?? nodes[i];
-    const p1 = nodes[i];
-    const p2 = nodes[i + 1];
-    const p3 = nodes[i + 2] ?? nodes[i + 1];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    const { p2, cp1x, cp1y, cp2x, cp2y } = segmentControls(nodes, i);
     d += `C${cp1x.toFixed(1)} ${cp1y.toFixed(1)},${cp2x.toFixed(1)} ${cp2y.toFixed(1)},${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
   }
   return d;
 }
 
-function cumulativeLengths(nodes: NodeSpec[]) {
-  const cumulative = [0];
-  for (let i = 1; i < nodes.length; i++) {
-    cumulative.push(
-      cumulative[i - 1] +
-        Math.hypot(nodes[i].x - nodes[i - 1].x, nodes[i].y - nodes[i - 1].y)
-    );
-  }
-  return cumulative;
+/** Point on the same Catmull-Rom curve that `smoothPath` draws. */
+function curvePoint(nodes: readonly { x: number; y: number }[], seg: number, u: number) {
+  const { p1, p2, cp1x, cp1y, cp2x, cp2y } = segmentControls(nodes, seg);
+  const v = 1 - u;
+  const a = v * v * v;
+  const b = 3 * v * v * u;
+  const c = 3 * v * u * u;
+  const d = u * u * u;
+  return {
+    x: a * p1.x + b * cp1x + c * cp2x + d * p2.x,
+    y: a * p1.y + b * cp1y + c * cp2y + d * p2.y,
+  };
 }
 
 function solveConstraints(swags: SimSwag[], iterations: number) {
@@ -130,17 +172,21 @@ function solveConstraints(swags: SimSwag[], iterations: number) {
       for (let i = 0; i < rest.length; i++) {
         const a = nodes[i];
         const b = nodes[i + 1];
+        if (a.pinned && b.pinned) continue;
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         const dist = Math.hypot(dx, dy) || 0.0001;
         const diff = (dist - rest[i]) / dist;
-        if (a.pinned && b.pinned) continue;
         if (a.pinned) {
-          b.x -= dx * diff;
-          b.y -= dy * diff;
+          dx *= diff;
+          dy *= diff;
+          b.x -= dx;
+          b.y -= dy;
         } else if (b.pinned) {
-          a.x += dx * diff;
-          a.y += dy * diff;
+          dx *= diff;
+          dy *= diff;
+          a.x += dx;
+          a.y += dy;
         } else {
           dx *= 0.5 * diff;
           dy *= 0.5 * diff;
@@ -154,18 +200,18 @@ function solveConstraints(swags: SimSwag[], iterations: number) {
   }
 }
 
-/** Pre-settles a roped swag under gravity so static and animated renders match. */
+/** Pre-settles a rope under gravity at the runtime timestep for a seamless start. */
 function settleSwag(swag: SimSwag) {
-  const dt = FIXED_DT;
-  for (let step = 0; step < 120; step++) {
+  const dt2 = SUBSTEP_DT * SUBSTEP_DT;
+  for (let step = 0; step < 360; step++) {
     for (let k = 1; k < swag.nodes.length - 1; k++) {
       const node = swag.nodes[k];
-      const vx = (node.x - node.px) * 0.994;
-      const vy = (node.y - node.py) * 0.994;
+      const vx = (node.x - node.px) * 0.997;
+      const vy = (node.y - node.py) * 0.997;
       node.px = node.x;
       node.py = node.y;
       node.x += vx;
-      node.y += vy + GRAVITY * dt * dt;
+      node.y += vy + GRAVITY * dt2;
     }
     solveConstraints([swag], CONSTRAINT_PASSES);
   }
@@ -173,8 +219,7 @@ function settleSwag(swag: SimSwag) {
 
 /**
  * Exact catenary for a rope pinned at two points with a given sag: solving
- * `a * (cosh(span / 2a) - 1) = sag` gives the curve and its true arc length,
- * so the simulated rope starts at rest with no visible drop-in.
+ * `a * (cosh(span / 2a) - 1) = sag` gives the curve and its true arc length.
  */
 function catenary(span: number, sag: number) {
   let lo = span * 0.0001;
@@ -188,16 +233,64 @@ function catenary(span: number, sag: number) {
   return { a, length: 2 * a * Math.sinh(span / (2 * a)) };
 }
 
+type CurveSample = Point & { seg: number; u: number; len: number };
+
+/** Arc-length table sampled from the drawn Bezier curve itself. */
+function buildCurveTable(nodes: readonly NodeSpec[]) {
+  const samples: CurveSample[] = [];
+  let len = 0;
+  let prev = { x: nodes[0].x, y: nodes[0].y };
+  samples.push({ seg: 0, u: 0, x: prev.x, y: prev.y, len: 0 });
+  const sub = 16;
+  for (let seg = 0; seg < nodes.length - 1; seg++) {
+    for (let k = 1; k <= sub; k++) {
+      const u = k / sub;
+      const p = curvePoint(nodes, seg, u);
+      len += Math.hypot(p.x - prev.x, p.y - prev.y);
+      samples.push({ seg, u, x: p.x, y: p.y, len });
+      prev = p;
+    }
+  }
+  return { samples, total: len };
+}
+
+/** Locates the Bezier segment + parameter at a fraction of total arc length. */
+function locateOnCurve(
+  table: { samples: CurveSample[]; total: number },
+  fraction: number
+) {
+  const target = table.total * fraction;
+  const { samples } = table;
+  let lo = 0;
+  let hi = samples.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (samples[mid].len < target) lo = mid;
+    else hi = mid;
+  }
+  const a = samples[lo];
+  const b = samples[hi];
+  const span = b.len - a.len || 1;
+  const f = clamp((target - a.len) / span, 0, 1);
+  if (a.seg === b.seg) {
+    return { seg: a.seg, u: a.u + (b.u - a.u) * f };
+  }
+  return { seg: b.seg, u: b.u * f };
+}
+
+function tierForWidth(width: number) {
+  if (width >= 1024) return 2;
+  if (width >= 640) return 1;
+  return 0;
+}
+
 /**
- * Builds swags with anchors inset from the viewport edges (so anchor rings are
- * never half-clipped) and places every ornament by arc length along its swag.
+ * Builds evenly balanced swags: anchors inset from the viewport edges, uniform
+ * bulbs spaced by arc length on the drawn wire, and mirrored counts per swag.
  */
-function buildLayout(width: number, desktop: boolean): Layout {
-  const { anchorY, sag, segments, bulbLength, baubleLength } = desktop
-    ? DESKTOP_METRICS
-    : MOBILE_METRICS;
-  const inset = desktop ? 26 : 14;
-  const swagCount = desktop ? 3 : 1;
+function buildLayout(width: number, tier: number): Layout {
+  const metrics = TIERS[tier];
+  const { anchorY, sag, segments, bulbLength, inset, swags: swagCount } = metrics;
   const usable = Math.max(width - inset * 2, 80);
   const swagWidth = usable / swagCount;
 
@@ -206,9 +299,9 @@ function buildLayout(width: number, desktop: boolean): Layout {
     y: anchorY,
   }));
 
+  const bulbCount = clamp(Math.round(swagWidth / metrics.spacing), 3, 11);
   const swags: SwagSpec[] = [];
   const ornaments: OrnamentSpec[] = [];
-  const bulbsPerSwag = 8;
   let bulbIndex = 0;
 
   for (let s = 0; s < swagCount; s++) {
@@ -245,63 +338,31 @@ function buildLayout(width: number, desktop: boolean): Layout {
     }));
     swags.push({ nodes: settledNodes, rest });
 
-    const cumulative = cumulativeLengths(settledNodes);
-    const total = cumulative[cumulative.length - 1];
-    const locate = (fraction: number) => {
-      const target = total * fraction;
-      let seg = 0;
-      while (seg < rest.length - 1 && cumulative[seg + 1] < target) seg++;
-      const span = cumulative[seg + 1] - cumulative[seg] || 1;
-      const t = clamp((target - cumulative[seg]) / span, 0, 1);
-      const a = settledNodes[seg];
-      const b = settledNodes[seg + 1];
-      return {
-        seg,
-        t,
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-      };
-    };
-
-    for (let j = 0; j < bulbsPerSwag; j++) {
-      const loc = locate((j + 0.5) / bulbsPerSwag);
-      const pattern = bulbIndex % 4;
-      const tone = pattern === 1 ? 1 : pattern === 3 ? 2 : 0;
+    const table = buildCurveTable(settledNodes);
+    for (let j = 0; j < bulbCount; j++) {
+      // Even margins at the hooks keep bulbs symmetric about each swag center.
+      const fraction = (j + 1) / (bulbCount + 1);
+      const loc = locateOnCurve(table, fraction);
+      const pivot = curvePoint(settledNodes, loc.seg, loc.u);
       ornaments.push({
-        kind: "bulb",
         swag: s,
         seg: loc.seg,
-        t: loc.t,
+        u: loc.u,
         length: bulbLength,
-        theta: j % 2 === 0 ? 0.022 : -0.022,
+        theta: 0,
         phase: bulbIndex * 1.31 + s * 0.7,
-        tone,
+        tone: (j + s * 2) % BULB_TONES.length,
         delay: Number(((bulbIndex * 0.37) % 3.2).toFixed(2)),
-        pivotX: loc.x,
-        pivotY: loc.y,
+        pivotX: pivot.x,
+        pivotY: pivot.y,
       });
       bulbIndex++;
     }
-
-    const center = locate(0.5);
-    ornaments.push({
-      kind: "bauble",
-      swag: s,
-      seg: center.seg,
-      t: center.t,
-      length: baubleLength,
-      theta: 0,
-      phase: s * 2.1 + 0.5,
-      tone: s % BAUBLE_TONES.length,
-      delay: 0,
-      pivotX: center.x,
-      pivotY: center.y,
-    });
   }
 
   return {
     width,
-    desktop,
+    tier,
     swags,
     anchors,
     ornaments,
@@ -310,12 +371,7 @@ function buildLayout(width: number, desktop: boolean): Layout {
 }
 
 function ornamentPivot(swag: SimSwag, spec: OrnamentSpec) {
-  const a = swag.nodes[spec.seg];
-  const b = swag.nodes[spec.seg + 1];
-  return {
-    x: a.x + (b.x - a.x) * spec.t,
-    y: a.y + (b.y - a.y) * spec.t,
-  };
+  return curvePoint(swag.nodes, spec.seg, spec.u);
 }
 
 function createSim(layout: Layout): Sim {
@@ -329,16 +385,15 @@ function createSim(layout: Layout): Sim {
     })),
     rest: swag.rest,
   }));
-  const ornaments: SimOrnament[] = layout.ornaments.map((spec) => {
-    const pivot = ornamentPivot(swags[spec.swag], spec);
-    return {
-      spec,
-      theta: spec.theta,
-      omega: 0,
-      prevPivotX: pivot.x,
-      prevPivotVx: 0,
-    };
-  });
+  const ornaments: SimOrnament[] = layout.ornaments.map((spec) => ({
+    spec,
+    theta: spec.theta,
+    omega: 0,
+    prevX: spec.pivotX,
+    prevY: spec.pivotY,
+    prevVx: 0,
+    prevVy: 0,
+  }));
   return { swags, ornaments };
 }
 
@@ -346,80 +401,104 @@ function stepSim(
   sim: Sim,
   dt: number,
   time: number,
-  pointer: PointerState | null,
-  desktop: boolean
+  pointer: PointerState,
+  layout: Layout,
+  grab: Grab | null,
+  gentle: boolean
 ) {
-  const windScale = desktop ? 1 : 0.82;
-  const pointerFresh =
-    pointer && pointer.inZone && performance.now() - pointer.lastMove < 120
-      ? pointer
-      : null;
+  const metrics = TIERS[layout.tier];
+  const windScale = (layout.tier === 2 ? 1 : layout.tier === 1 ? 0.85 : 0.62) *
+    (gentle ? 0.4 : 1);
+  const gustScale = gentle ? 0.3 : 1;
+  const dt2 = dt * dt;
+  const now = performance.now();
+  const gusting = pointer.inZone && now - pointer.lastMove < 140;
+  const gustDx = pointer.vx * 0.055 * gustScale * dt;
+  const gustDy = pointer.vy * 0.03 * gustScale * dt;
+  const gustR2 = metrics.gustRadius * metrics.gustRadius;
+
+  if (grab) {
+    const node = sim.swags[grab.swag].nodes[grab.node];
+    node.x = clamp(pointer.x + grab.offsetX, 0, layout.width);
+    node.y = clamp(pointer.y + grab.offsetY, 0, HEIGHT - 6);
+  }
 
   for (let s = 0; s < sim.swags.length; s++) {
     const { nodes } = sim.swags[s];
     const phase = s * 1.7 + 0.4;
     for (let k = 1; k < nodes.length - 1; k++) {
       const node = nodes[k];
+      if (node.pinned) continue;
       const rel = k / (nodes.length - 1);
       const spanWeight = 0.5 + 0.5 * Math.sin(Math.PI * rel);
+      // Phase-shifted waves travel along the wire for a coherent sway.
       const wind =
         windScale *
         spanWeight *
-        (Math.sin(time * 0.85 + phase) * 150 +
-          Math.sin(time * 1.9 + phase * 1.7) * 55);
-      const vx = (node.x - node.px) * 0.994;
-      const vy = (node.y - node.py) * 0.994;
+        (Math.sin(time * 0.85 - rel * 1.3 + phase) * 150 +
+          Math.sin(time * 1.9 - rel * 2.4 + phase * 1.7) * 55);
+      const vx = (node.x - node.px) * 0.997;
+      const vy = (node.y - node.py) * 0.997;
+      const speed = Math.hypot(vx, vy);
+      const drag = 1 - Math.min(speed * 0.012, 0.08);
       node.px = node.x;
       node.py = node.y;
-      node.x += vx + wind * dt * dt;
-      node.y += vy + GRAVITY * dt * dt;
+      node.x += vx * drag + wind * dt2;
+      node.y += vy * drag + GRAVITY * dt2;
 
-      if (pointerFresh) {
-        const radius = 170;
-        const adx = Math.abs(node.x - pointerFresh.x);
-        if (adx < radius) {
-          const weight = (1 - adx / radius) ** 2;
-          node.px -= (pointerFresh.vx / 60) * 0.12 * weight;
-          node.py -= (pointerFresh.vy / 60) * 0.03 * weight;
+      if (gusting) {
+        const dx = node.x - pointer.x;
+        const dy = node.y - pointer.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < gustR2) {
+          const falloff = 1 - Math.sqrt(d2) / metrics.gustRadius;
+          const weight = falloff * falloff;
+          node.px -= gustDx * weight;
+          node.py -= gustDy * weight;
         }
       }
     }
   }
 
-  // Constraint passes: keep every rope segment at its rest length.
   solveConstraints(sim.swags, CONSTRAINT_PASSES);
 
-  if (pointer) {
-    pointer.vx *= Math.exp(-9 * dt);
-    pointer.vy *= Math.exp(-9 * dt);
-  }
+  pointer.vx *= Math.exp(-7 * dt);
+  pointer.vy *= Math.exp(-7 * dt);
 
-  // Secondary pendulum motion for each hanging ornament.
+  // Damped pendulum bulbs driven by pivot acceleration and gravity.
+  const breezeScale = windScale;
   for (const ornament of sim.ornaments) {
-    const swag = sim.swags[ornament.spec.swag];
-    const pivot = ornamentPivot(swag, ornament.spec);
-    const pivotVx = (pivot.x - ornament.prevPivotX) / dt;
-    const pivotAx = clamp(
-      (pivotVx - ornament.prevPivotVx) / dt,
-      -2200,
-      2200
-    );
-    ornament.prevPivotX = pivot.x;
-    ornament.prevPivotVx = pivotVx;
+    const spec = ornament.spec;
+    const swag = sim.swags[spec.swag];
+    const pivot = ornamentPivot(swag, spec);
 
-    const length = ornament.spec.length;
-    const breeze = Math.sin(time * 1.25 + ornament.spec.phase) * 0.18;
+    const pivotVx = (pivot.x - ornament.prevX) / dt;
+    const pivotVy = (pivot.y - ornament.prevY) / dt;
+    const pivotAx = clamp((pivotVx - ornament.prevVx) / dt, -2600, 2600);
+    const pivotAy = clamp((pivotVy - ornament.prevVy) / dt, -2600, 2600);
+    ornament.prevX = pivot.x;
+    ornament.prevY = pivot.y;
+    ornament.prevVx = pivotVx;
+    ornament.prevVy = pivotVy;
+
+    const length = spec.length;
+    const sinTheta = Math.sin(ornament.theta);
+    const cosTheta = Math.cos(ornament.theta);
+    const breeze = breezeScale * Math.sin(time * 1.15 + spec.phase) * 0.12;
     const accel =
-      -(GRAVITY / length) * Math.sin(ornament.theta) -
-      (pivotAx / length) * Math.cos(ornament.theta) * 0.4 +
+      -(GRAVITY / length) * sinTheta -
+      (pivotAx / length) * cosTheta * 0.45 -
+      (pivotAy / length) * sinTheta * 0.15 +
       breeze;
-    ornament.omega =
-      (ornament.omega + accel * dt) * Math.exp(-3.2 * dt);
-    ornament.theta = clamp(
-      ornament.theta + ornament.omega * dt,
-      -0.6,
-      0.6
-    );
+    ornament.omega = (ornament.omega + accel * dt) * Math.exp(-2.8 * dt);
+    ornament.theta = clamp(ornament.theta + ornament.omega * dt, -0.75, 0.75);
+
+    // Small opposite reaction load back onto the rope nodes.
+    const push = clamp(Math.sin(ornament.theta) * 0.02, -0.03, 0.03);
+    const a = swag.nodes[spec.seg];
+    const b = swag.nodes[spec.seg + 1];
+    if (!a.pinned) a.px += push * 0.5;
+    if (!b.pinned) b.px += push * 0.5;
   }
 }
 
@@ -433,14 +512,20 @@ function Bulb({ spec }: { spec: OrnamentSpec }) {
       <span className="block h-[6px] w-px bg-muted-foreground/55" />
       <span className="block h-[5px] w-2 rounded-[2px] border border-foreground/20 bg-muted-foreground/75" />
       <span
-        className="festive-twinkle relative mt-px flex items-center justify-center"
+        className="newyear-twinkle relative mt-px flex items-center justify-center"
         style={{ animationDelay: `${spec.delay}s` }}
       >
         <span
-          className="festive-glow absolute -inset-[7px] rounded-full"
+          className="newyear-glow absolute -inset-[7px] rounded-full"
           style={{
             background: `radial-gradient(circle, rgba(${tone.glow}, 0.5) 0%, rgba(${tone.glow}, 0) 70%)`,
             animationDelay: `${spec.delay}s`,
+          }}
+        />
+        <span
+          className="newyear-glow-boost absolute -inset-[10px] rounded-full"
+          style={{
+            background: `radial-gradient(circle, rgba(${tone.glow}, 0.55) 0%, rgba(${tone.glow}, 0) 72%)`,
           }}
         />
         <span
@@ -455,75 +540,44 @@ function Bulb({ spec }: { spec: OrnamentSpec }) {
   );
 }
 
-function Bauble({ spec }: { spec: OrnamentSpec }) {
-  const tone = BAUBLE_TONES[spec.tone % BAUBLE_TONES.length];
-  return (
-    <span
-      className="absolute left-0 top-0 flex flex-col items-center"
-      style={{ transform: "translateX(-50%)" }}
-    >
-      <span className="block h-[7px] w-px bg-muted-foreground/55" />
-      <span className="block h-[5px] w-[7px] rounded-[2px] border border-foreground/25 bg-muted-foreground/80" />
-      <span
-        className="relative -mt-px block size-[18px] rounded-full border border-foreground/25"
-        style={{
-          background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.95) 0%, ${tone.glass} 40%, ${tone.edge} 100%)`,
-          boxShadow:
-            "inset -3px -4px 6px rgba(0,0,0,0.16), 0 3px 8px -2px rgba(0,0,0,0.2)",
-        }}
-      >
-        <span className="absolute left-[4px] top-[4px] block size-[4px] rounded-full bg-white/70" />
-        <span className="absolute bottom-[3px] right-[3px] block size-[3px] rounded-full bg-white/20" />
-      </span>
-    </span>
-  );
-}
-
 /**
- * Interactive festive garland: a Verlet rope with pinned hooks, arc-length
- * spaced bulbs, heavier baubles and damped pendulum motion. Airflow from the
- * pointer and taps on the wire transfer impulses into the rope, so lights and
- * ornaments swing and settle naturally. Under reduced motion (without an
- * explicit festive toggle) it renders the same static scene with no loop.
+ * Interactive New Year garland: a sub-stepped Verlet rope pinned to inset hooks,
+ * uniform arc-length spaced bulbs on the drawn wire, damped pendulum motion,
+ * traveling wind, pointer gusts, tap-to-pluck and mouse/pen wire dragging.
+ * Reduced motion without an explicit toggle renders the pre-settled scene with
+ * no animation loop; gentle mode scales motion and disables dragging.
  */
-export function FestiveGarland({ animated }: { animated: boolean }) {
+export function FestiveGarland({
+  animated,
+  gentle = false,
+}: {
+  animated: boolean;
+  gentle?: boolean;
+}) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const pathRefs = React.useRef<(SVGPathElement | null)[]>([]);
   const ornamentRefs = React.useRef<(HTMLSpanElement | null)[]>([]);
-  const [metrics, setMetrics] = React.useState<{
-    width: number;
-    desktop: boolean;
-  } | null>(null);
+  const [width, setWidth] = React.useState<number | null>(null);
 
   React.useLayoutEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const query = window.matchMedia("(min-width: 640px)");
     const update = () => {
-      const width = Math.round(el.clientWidth);
-      const desktop = query.matches;
-      setMetrics((prev) =>
-        prev && prev.width === width && prev.desktop === desktop
-          ? prev
-          : { width, desktop }
-      );
+      const next = Math.round(el.clientWidth);
+      setWidth((prev) => (prev === next ? prev : next));
     };
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
-    query.addEventListener("change", update);
-    return () => {
-      observer.disconnect();
-      query.removeEventListener("change", update);
-    };
+    return () => observer.disconnect();
   }, []);
 
   const layout = React.useMemo(
     () =>
-      metrics && metrics.width > 0
-        ? buildLayout(metrics.width, metrics.desktop)
+      width && width > 0
+        ? buildLayout(width, tierForWidth(width))
         : null,
-    [metrics]
+    [width]
   );
 
   React.useLayoutEffect(() => {
@@ -532,6 +586,7 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
     if (!container) return;
 
     const sim = createSim(layout);
+    const metrics = TIERS[layout.tier];
 
     const applyFrame = () => {
       for (let s = 0; s < sim.swags.length; s++) {
@@ -562,6 +617,18 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
       lastTime: 0,
       inZone: false,
     };
+    let originX = 0;
+    let originY = 0;
+    const updateOrigin = () => {
+      const rect = container.getBoundingClientRect();
+      originX = rect.left;
+      originY = rect.top;
+    };
+    updateOrigin();
+
+    let grab: Grab | null = null;
+    let activeTimer = 0;
+
     const resetPointer = () => {
       pointer.inZone = false;
       pointer.vx = 0;
@@ -569,10 +636,36 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
       pointer.lastMove = 0;
     };
 
+    const flashActive = (hold = false) => {
+      container.dataset.active = "true";
+      window.clearTimeout(activeTimer);
+      if (!hold) {
+        activeTimer = window.setTimeout(() => {
+          container.dataset.active = "false";
+        }, 420);
+      }
+    };
+
+    const releaseGrab = (withVelocity: boolean) => {
+      if (!grab) return;
+      const node = sim.swags[grab.swag]?.nodes[grab.node];
+      if (node) {
+        node.pinned = false;
+        if (withVelocity) {
+          node.px =
+            node.x - clamp(pointer.vx, -2400, 2400) * SUBSTEP_DT * 0.5;
+          node.py =
+            node.y - clamp(pointer.vy, -2000, 2000) * SUBSTEP_DT * 0.5;
+        }
+      }
+      grab = null;
+      flashActive();
+    };
+
     const onPointerMove = (event: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
+      if (event.pointerType === "touch" && !grab) return;
+      const x = event.clientX - originX;
+      const y = event.clientY - originY;
       const now = performance.now();
       if (pointer.lastMove > 0) {
         const elapsed = Math.max((now - pointer.lastTime) / 1000, 0.008);
@@ -595,29 +688,102 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
       pointer.lastClientY = event.clientY;
       pointer.lastTime = now;
       pointer.lastMove = now;
-      pointer.inZone = y >= -20 && y <= 150;
+      pointer.inZone = y >= -20 && y <= HEIGHT + 34;
+    };
+
+    const isInteractiveTarget = (target: EventTarget | null) => {
+      if (!(target instanceof Element)) return false;
+      return Boolean(
+        target.closest(
+          "a, button, input, textarea, select, [role='dialog'], [role='tooltip'], [contenteditable='true']"
+        )
+      );
     };
 
     const onPointerDown = (event: PointerEvent) => {
       if (event.pointerType === "mouse" && event.button !== 0) return;
-      const rect = container.getBoundingClientRect();
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      if (y < -10 || y > 130) return;
+      if (isInteractiveTarget(event.target)) return;
+      const x = event.clientX - originX;
+      const y = event.clientY - originY;
+      if (y < -10 || y > HEIGHT + 34) return;
+
+      pointer.x = x;
+      pointer.y = y;
+      pointer.lastClientX = event.clientX;
+      pointer.lastClientY = event.clientY;
+      pointer.lastTime = performance.now();
+      pointer.lastMove = pointer.lastTime;
+
+      // Mouse/pen can grab and drag a wire node; touch stays tap-to-pluck.
+      if (
+        !gentle &&
+        event.pointerType !== "touch" &&
+        y >= -10 &&
+        y <= HEIGHT + 10
+      ) {
+        let best: { swag: number; node: number; d: number } | null = null;
+        for (let s = 0; s < sim.swags.length; s++) {
+          const nodes = sim.swags[s].nodes;
+          for (let k = 1; k < nodes.length - 1; k++) {
+            if (nodes[k].pinned) continue;
+            const dx = nodes[k].x - x;
+            const dy = nodes[k].y - y;
+            const d = Math.hypot(dx, dy);
+            if (d < metrics.grabRadius && (!best || d < best.d)) {
+              best = { swag: s, node: k, d };
+            }
+          }
+        }
+        if (best) {
+          const node = sim.swags[best.swag].nodes[best.node];
+          grab = {
+            swag: best.swag,
+            node: best.node,
+            offsetX: node.x - x,
+            offsetY: node.y - y,
+          };
+          node.pinned = true;
+          flashActive(true);
+          return;
+        }
+      }
+
+      // Tap/click near the wire plucks it with a radial impulse.
+      const radius = metrics.pluckRadius;
+      const impulse = (layout.tier === 2 ? 2.4 : 1.7) * (gentle ? 0.5 : 1);
+      let plucked = false;
       for (const swag of sim.swags) {
         for (const node of swag.nodes) {
           if (node.pinned) continue;
-          const adx = Math.abs(node.x - x);
-          if (adx < 110) {
-            const weight = (1 - adx / 110) ** 2;
-            node.py -= 2.3 * weight;
-          }
+          const dx = node.x - x;
+          const dy = node.y - y;
+          const d = Math.hypot(dx, dy);
+          if (d >= radius) continue;
+          const falloff = 1 - d / radius;
+          const weight = falloff * falloff;
+          node.py -= impulse * weight;
+          node.px -= (dx / radius) * impulse * 0.22 * weight;
+          plucked = true;
         }
       }
+      if (plucked) flashActive();
+    };
+
+    const onPointerUp = () => {
+      releaseGrab(true);
+    };
+
+    const onPointerCancel = () => {
+      releaseGrab(false);
     };
 
     const onPointerOut = (event: PointerEvent) => {
-      if (!event.relatedTarget) resetPointer();
+      if (!event.relatedTarget && !grab) resetPointer();
+    };
+
+    const onBlur = () => {
+      releaseGrab(false);
+      resetPointer();
     };
 
     let rafId = 0;
@@ -630,13 +796,13 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
       last = now;
       acc += elapsed;
       let steps = 0;
-      while (acc >= FIXED_DT && steps < 3) {
-        time += FIXED_DT;
-        stepSim(sim, FIXED_DT, time, pointer, layout.desktop);
-        acc -= FIXED_DT;
+      while (acc >= SUBSTEP_DT && steps < MAX_SUBSTEPS) {
+        time += SUBSTEP_DT;
+        stepSim(sim, SUBSTEP_DT, time, pointer, layout, grab, gentle);
+        acc -= SUBSTEP_DT;
         steps++;
       }
-      if (steps === 3) acc = 0;
+      if (steps === MAX_SUBSTEPS) acc = 0;
       applyFrame();
       rafId = requestAnimationFrame(frame);
     };
@@ -657,25 +823,38 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
     rafId = requestAnimationFrame(frame);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("pointerout", onPointerOut);
-    window.addEventListener("blur", resetPointer);
+    window.addEventListener("pointerup", onPointerUp, { passive: true });
+    window.addEventListener("pointercancel", onPointerCancel, {
+      passive: true,
+    });
+    window.addEventListener("pointerout", onPointerOut, { passive: true });
+    window.addEventListener("scroll", updateOrigin, { passive: true });
+    window.addEventListener("resize", updateOrigin, { passive: true });
+    window.addEventListener("blur", onBlur);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       cancelAnimationFrame(rafId);
+      releaseGrab(false);
+      window.clearTimeout(activeTimer);
+      delete container.dataset.active;
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
       window.removeEventListener("pointerout", onPointerOut);
-      window.removeEventListener("blur", resetPointer);
+      window.removeEventListener("scroll", updateOrigin);
+      window.removeEventListener("resize", updateOrigin);
+      window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [layout, animated]);
+  }, [layout, animated, gentle]);
 
   return (
     <div
       ref={containerRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 select-none"
+      className="festive-garland pointer-events-none absolute inset-x-0 top-0 select-none"
       style={{ height: HEIGHT }}
     >
       {layout && (
@@ -725,11 +904,7 @@ export function FestiveGarland({ animated }: { animated: boolean }) {
                 transformOrigin: "0 0",
               }}
             >
-              {ornament.kind === "bulb" ? (
-                <Bulb spec={ornament} />
-              ) : (
-                <Bauble spec={ornament} />
-              )}
+              <Bulb spec={ornament} />
             </span>
           ))}
         </>

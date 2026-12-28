@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Snowflake } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,10 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  getNewYearTransition,
-  useHoliday,
-} from "@/components/holiday/holiday-provider";
+import { useHoliday } from "@/components/holiday/holiday-provider";
+import { getNewYearTransition } from "@/components/holiday/season";
 import { markWelcomeSeen } from "@/components/holiday/welcome-storage";
 
 export function WelcomeDialog({ onDismiss }: { onDismiss: () => void }) {
@@ -42,12 +40,12 @@ export function WelcomeDialog({ onDismiss }: { onDismiss: () => void }) {
       <DialogContent>
         <DialogHeader>
           <span className="mb-1 inline-flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
-            <Snowflake className="size-5" aria-hidden="true" />
+            <Sparkles className="size-5" aria-hidden="true" />
           </span>
-          <DialogTitle>Happy Holidays &amp; Hello {nextYear}</DialogTitle>
+          <DialogTitle>Hello {nextYear}</DialogTitle>
           <DialogDescription>
-            Thanks for stopping by. Turn on a light snowfall and subtle holiday
-            decorations — you can switch them off any time from the dock below.
+            Thanks for stopping by. Turn on a light snowfall and subtle New Year
+            lights — you can switch them off any time from the dock below.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
