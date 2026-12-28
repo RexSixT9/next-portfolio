@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,13 +11,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useHoliday } from "@/components/holiday/holiday-provider";
+import { SparkleIcon } from "@/components/holiday/newyear-icons";
 import { getNewYearTransition } from "@/components/holiday/season";
 import { markWelcomeSeen } from "@/components/holiday/welcome-storage";
 
 export function WelcomeDialog({ onDismiss }: { onDismiss: () => void }) {
   const { festiveEnabled, setFestiveEnabled } = useHoliday();
   const [open, setOpen] = React.useState(true);
-  const { to: nextYear } = getNewYearTransition();
+  const { from, to: nextYear } = getNewYearTransition();
 
   const close = React.useCallback(
     (nextFestive?: boolean) => {
@@ -37,17 +37,19 @@ export function WelcomeDialog({ onDismiss }: { onDismiss: () => void }) {
         if (!nextOpen) close();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <span className="mb-1 inline-flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
-            <Sparkles className="size-5" aria-hidden="true" />
+      <DialogContent className="sm:max-w-[22rem]">
+        <DialogHeader className="gap-1.5">
+          <span className="mb-1 inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            <SparkleIcon className="size-3.5 text-amber-500 dark:text-amber-300" />
+            {from} → {nextYear}
           </span>
           <DialogTitle>Hello {nextYear}</DialogTitle>
           <DialogDescription>
-            Thanks for stopping by. Turn on a light snowfall and subtle New Year
-            lights — you can switch them off any time from the dock below.
+            Turn on a quiet New Year layer — snowfall, garland lights and a
+            little sparkle. You can switch it off any time from the dock.
           </DialogDescription>
         </DialogHeader>
+
         <DialogFooter>
           <Button
             type="button"

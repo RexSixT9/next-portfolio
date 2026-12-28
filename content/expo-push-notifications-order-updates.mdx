@@ -1,0 +1,189 @@
+---
+title: "Expo push notifications for order updates: tokens, deep links, and receipts"
+publishedAt: "2026-12-18"
+updatedAt: "2026-12-18"
+author: "Amal Raj K V"
+summary: "How I wired order-status push notifications in an Expo + Express shopping app: permission and channel setup, Expo push tokens stored per user, server-side transition triggers, deep links with Expo Router, and token cleanup from receipts."
+image: "/projects/ecommerce-app.png"
+---
+
+An order update is one of the few notifications users actually want: "your order shipped" is useful, while "come back to the app" is noise. Getting that update to the right device, once, and opening the right order screen when tapped, is a small end-to-end system that spans the Expo client, an Express API, MongoDB, and Expo's push service.
+
+My E-commerce Mobile App is an Expo/React Native client with NativeWind and Expo Router, backed by an Express + MongoDB API with Clerk auth, Cloudinary media, and Expo push notifications for order updates.
+
+**Project reference:** [RexSixT9/ecommerce-app](https://github.com/RexSixT9/ecommerce-app). The snippets below are simplified from the implementation.
+
+## 1. Permission, Android channel, and the Expo push token
+
+Before the backend can send anything, the device has to opt in and register. On the client I use `expo-notifications`, `expo-device`, and `expo-constants`.
+
+Current Expo SDKs expect the foreground handler to return `shouldShowBanner` / `shouldShowList` (older tutorials use the deprecated `shouldShowAlert`). The order-updates channel matters on Android 8+ because notifications are grouped by channel and users can tune each one separately.
+
+```ts
+// src/lib/push.ts (Expo client, simplified)
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+export async function registerForPushNotifications() {
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("orders", {
+      name: "Order updates",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
+    });
+  }
+
+  if (!Device.isDevice) return null; // simulators do not get push tokens
+
+  let { status } = await Notifications.getPermissionsAsync();
+  if (status !== "granted") {
+    status = (await Notifications.requestPermissionsAsync()).status;
+  }
+  if (status !== "granted") return null;
+
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+
+  const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  return token;
+}
+```
+
+I only ask for permission when the user can see the benefit — for example after placing an order or from an order-tracking screen — not as the first thing after launch.
+
+## 2. Store tokens per user, not per device install only
+
+Once the client has an Expo push token, it registers it with the Express API. The route is authenticated with Clerk, and the server derives the user ID from the session — never from the request body.
+
+```ts
+// POST /api/push-tokens (Express, simplified)
+router.post("/api/push-tokens", requireAuth, async (req, res) => {
+  const { token, deviceId, platform } = registerSchema.parse(req.body);
+  const userId = req.auth.userId;
+
+  await PushToken.findOneAndUpdate(
+    { token },
+    { userId, deviceId, platform, enabled: true, lastSeenAt: new Date() },
+    { upsert: true, new: true }
+  );
+
+  res.status(204).end();
+});
+```
+
+A few rules keep the token table useful:
+
+- **Upsert by token** so re-registering on every app launch does not create duplicates.
+- **Reassign on account switch:** if the same device logs into a different account, the token now belongs to that user, not the previous one.
+- **Disable on logout** for that device's token.
+- **Prune on failure:** when a push receipt reports `DeviceNotRegistered` or `InvalidToken`, mark the token disabled.
+
+If a user has two devices, both tokens get the order update — that's expected. Sending all of them in one request is where chunking comes in.
+
+## 3. Trigger from order state transitions, not the client
+
+Order notifications should originate from the backend where the status change actually happens. I only notify on meaningful transitions:
+
+- `paid -> shipped`
+- `shipped -> out_for_delivery`
+- `out_for_delivery -> delivered`
+- cancellation / refund actions
+
+Internal status changes (for example a warehouse re-scan) do not send anything. Notifying on a transition rather than on a state prevents repeated "shipped" pushes on every retry — the same idempotent-transition idea I used for [scheduled price-check alerts in DealDrop](/blog/scheduled-price-checks-nextjs).
+
+I send with `expo-server-sdk`, which handles chunking (Expo accepts at most 100 messages per request) and validates token formats.
+
+```ts
+// services/notifyOrderStatus.ts (Express, simplified)
+import { Expo } from "expo-server-sdk";
+import { PushToken } from "../models/PushToken";
+
+const expo = new Expo();
+
+export async function notifyOrderStatus(userId: string, orderId: string, status: string) {
+  const tokens = (await PushToken.find({ userId, enabled: true }).lean())
+    .map((record) => record.token)
+    .filter((token) => Expo.isExpoPushToken(token));
+
+  if (tokens.length === 0) return;
+
+  const messages = tokens.map((token) => ({
+    to: token,
+    sound: "default" as const,
+    channelId: "orders",
+    title: "Order update",
+    body: `Order #${orderId} is now ${status.replace("_", " ")}.`,
+    data: { orderId, status },
+  }));
+
+  for (const chunk of expo.chunkPushNotifications(messages)) {
+    const tickets = await expo.sendPushNotificationsAsync(chunk);
+    // tickets[i] corresponds to chunk[i]; handle immediate errors here
+    for (let i = 0; i < tickets.length; i++) {
+      const ticket = tickets[i];
+      if (ticket.status === "error") {
+        // e.g. DeviceNotRegistered -> disable the matching token
+      }
+    }
+  }
+}
+```
+
+The push payload includes only `orderId` and `status` — no address, email, or payment data. Notifications show up on lock screens, so keep them minimal.
+
+## 4. Check receipts and clean up dead tokens
+
+Expo's immediate send response is a ticket, not final delivery confirmation. For tokens that fail asynchronously (uninstalled app, invalid credentials), I collect ticket IDs and call `expo.getPushNotificationReceiptsAsync(ids)` later in a small scheduled job. When a receipt says `DeviceNotRegistered`, the matching token is disabled so future order updates skip it. This keeps failure noise down and avoids sending to dead devices forever.
+
+Foreground pushes are not the main path for order updates, but the handler above keeps them visible if the user happens to be in the app when the status changes.
+
+## 5. Deep link straight to the order
+
+The `data` payload carries `orderId` and `status`, not a URL. On the client I translate that into an Expo Router navigation call. Handling both warm taps and cold starts is important: if the app was killed when the notification arrived, the response arrives through `getLastNotificationResponseAsync`.
+
+```tsx
+// app/_layout.tsx (simplified)
+import { useEffect } from "react";
+import * as Notifications from "expo-notifications";
+import { router } from "expo-router";
+
+function useNotificationRouting() {
+  useEffect(() => {
+    const handleResponse = (response: Notifications.NotificationResponse | null) => {
+      const data = response?.notification.request.content.data;
+      if (typeof data?.orderId === "string") {
+        router.push(`/orders/${data.orderId}`);
+      }
+    };
+
+    Notifications.getLastNotificationResponseAsync().then(handleResponse);
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener(handleResponse);
+
+    return () => subscription.remove();
+  }, []);
+}
+```
+
+On the order screen, the route parameter loads the order from the API rather than trusting anything beyond the ID from the notification payload. If the user is not signed in, the auth guard sends them through the sign-in flow and back to the order.
+
+## 6. Things that keep the system boring
+
+- **Request body validation:** use Zod on the token-registration route and reject unknown platforms.
+- **Auth on every route:** derive the user from Clerk; never accept `userId` from the client.
+- **Idempotent status updates:** set the new status atomically before sending, and only send when the transition actually changed the document.
+- **Server-side secrets only:** the Expo access token (if you enable enhanced push security) and any provider credentials stay in the API environment.
+- **Respect opt-outs:** an `enabled` flag per user preference and per token gives the UI a simple way to turn order notifications off.
+
+The result is simple from the user's side: place an order, get a few meaningful updates, tap one, and land on the right order. From the code side, the important boundary is that the client registers a token and handles navigation; every decision about who to notify and when stays on the server.
