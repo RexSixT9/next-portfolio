@@ -152,7 +152,7 @@ const websiteSchema = {
 };
 
 const THEME_STORAGE_KEY = "theme";
-const DEFAULT_THEME = "light";
+const DEFAULT_THEME = "dark";
 const HOLIDAY_STORAGE_KEY = "festive-mode";
 
 // Applies the stored theme and festive mode before first paint. next-themes
