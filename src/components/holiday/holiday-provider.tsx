@@ -1,32 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { isSeasonWindow } from "@/components/holiday/season";
 
 export const HOLIDAY_STORAGE_KEY = "festive-mode";
 const HOLIDAY_CHANGE_EVENT = "holiday-mode-change";
-
-/** Festive mode is on by default between Dec 20 and Jan 5, unless overridden. */
-export function isHolidayWindow(date: Date = new Date()): boolean {
-  const month = date.getMonth();
-  const day = date.getDate();
-  return (month === 11 && day >= 20) || (month === 0 && day <= 5);
-}
-
-/** New Year window: Dec 31 – Jan 5. */
-export function isNewYearWindow(date: Date = new Date()): boolean {
-  const month = date.getMonth();
-  const day = date.getDate();
-  return (month === 11 && day >= 31) || (month === 0 && day <= 5);
-}
-
-/** e.g. "2026 → 2027" — handles the Jan 1–5 side of the transition. */
-export function getNewYearTransition(date: Date = new Date()): {
-  from: number;
-  to: number;
-} {
-  const from = date.getMonth() === 0 ? date.getFullYear() - 1 : date.getFullYear();
-  return { from, to: from + 1 };
-}
 
 const noopSubscribe = () => () => {};
 
@@ -61,7 +39,7 @@ function getServerSnapshot(): string | null {
 }
 
 function isFestive(stored: string | null): boolean {
-  return stored === null ? isHolidayWindow() : stored === "true";
+  return stored === null ? isSeasonWindow() : stored === "true";
 }
 
 interface HolidayContextValue {

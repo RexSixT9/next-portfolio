@@ -27,6 +27,7 @@ export function MediaContainer({
           className="object-cover object-center"
         />
       ) : (
+        // oxlint-disable-next-line jsx-a11y/media-has-caption -- short silent demo clips have no speech to caption
         <video
           src={src}
           className="w-full h-full object-cover object-center max-w-full max-h-full"

@@ -11,8 +11,7 @@ import { useHoliday } from "@/components/holiday/holiday-provider";
 
 export function HolidayDockItem() {
   const { festiveEnabled, mounted } = useHoliday();
-  const label =
-    mounted && festiveEnabled ? "Holiday snow: on" : "Holiday snow: off";
+  const label = mounted && festiveEnabled ? "Snowfall: on" : "Snowfall: off";
 
   return (
     <Tooltip>

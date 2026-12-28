@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AmbientContactGrid } from "@/components/holiday/ambient-contact-grid";
-import { FestiveGiftAccent } from "@/components/holiday/festive-gift-accent";
+import { NewYearAccent } from "@/components/holiday/new-year-accent";
 import { NewYearNote } from "@/components/holiday/new-year-note";
 import { DATA } from "@/data/resume";
 
@@ -15,7 +15,7 @@ export default function ContactSection() {
       </div>
       <div className="relative flex flex-col items-center gap-4 text-center">
         <div className="relative">
-          <FestiveGiftAccent />
+          <NewYearAccent />
           <h2 className="text-3xl font-bold tracking-tighter sm:text-5xl">
             Get in Touch
           </h2>

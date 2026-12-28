@@ -22,9 +22,9 @@ const HolidayToggle = React.forwardRef<HTMLButtonElement, HolidayToggleProps>(
         aria-label={
           mounted
             ? festiveEnabled
-              ? "Disable holiday snow"
-              : "Enable holiday snow"
-            : "Toggle holiday snow"
+              ? "Disable snowfall"
+              : "Enable snowfall"
+            : "Toggle snowfall"
         }
         className={cn(
           "relative size-10 shrink-0 cursor-pointer rounded-3xl border border-border bg-background text-muted-foreground",
