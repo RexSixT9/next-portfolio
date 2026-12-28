@@ -2,13 +2,13 @@
 
 import { useTheme } from "next-themes";
 import { useHoliday } from "@/components/holiday/holiday-provider";
-import { SnowfallCanvas, type SnowMode } from "@/components/holiday/snowfall-canvas";
+import { FestiveCanvas, type FestiveMode } from "@/components/holiday/festive-canvas";
 import {
   useDocumentVisible,
   useMediaQuery,
 } from "@/components/holiday/use-media-query";
 
-export function SnowfallOverlay() {
+export function FestiveOverlay() {
   const { festiveEnabled, mounted, hasExplicitPreference } = useHoliday();
   const { resolvedTheme } = useTheme();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -17,9 +17,10 @@ export function SnowfallOverlay() {
 
   if (!mounted || !festiveEnabled || !tabVisible) return null;
 
-  // On reduced-motion systems the snow stays visible but static by default.
-  // An explicit toggle in the dock is treated as consent for gentle motion.
-  const mode: SnowMode = !reducedMotion
+  // On reduced-motion systems snow, dust and decorations still render — as a
+  // static scene. An explicit toggle in the dock is treated as consent for
+  // gentle motion and a softer click burst.
+  const mode: FestiveMode = !reducedMotion
     ? "full"
     : hasExplicitPreference
       ? "gentle"
@@ -28,12 +29,12 @@ export function SnowfallOverlay() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-20 overflow-hidden print:hidden"
+      className="pointer-events-none fixed inset-0 z-40 overflow-hidden print:hidden"
     >
-      <SnowfallCanvas
+      <FestiveCanvas
         mode={mode}
         compact={isCompact}
-        color={resolvedTheme === "dark" ? "255, 255, 255" : "125, 211, 252"}
+        dark={resolvedTheme === "dark"}
       />
     </div>
   );

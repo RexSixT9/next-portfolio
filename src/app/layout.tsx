@@ -2,8 +2,8 @@ import Navbar from "@/components/navbar";
 import { AmbientGrid } from "@/components/holiday/ambient-grid";
 import { FestiveDecor } from "@/components/holiday/festive-decor";
 import { HolidayProvider } from "@/components/holiday/holiday-provider";
+import { FestiveOverlay } from "@/components/holiday/festive-overlay";
 import { SEASON_SCRIPT_CONDITION } from "@/components/holiday/season";
-import { SnowfallOverlay } from "@/components/holiday/snowfall-overlay";
 import { WelcomeModal } from "@/components/holiday/welcome-modal";
 import { ThemeFavicon } from "@/components/theme-favicon";
 import { ThemeProvider } from "@/components/theme-provider";
@@ -204,7 +204,7 @@ export default function RootLayout({
             <TooltipProvider delayDuration={0}>
               <AmbientGrid />
               <FestiveDecor />
-              <SnowfallOverlay />
+              <FestiveOverlay />
               <WelcomeModal />
               <div className="relative z-10 max-w-2xl mx-auto py-12 pb-24 sm:py-24 px-6">
                 <header className="mb-10 flex h-8 items-center">

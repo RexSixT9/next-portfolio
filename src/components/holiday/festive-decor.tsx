@@ -1,10 +1,36 @@
 "use client";
 
+import * as React from "react";
 import { useHoliday } from "@/components/holiday/holiday-provider";
+import {
+  FESTIVE_BURST_EVENT,
+  type FestiveBurstDetail,
+} from "@/components/holiday/festive-canvas";
 import { FestiveGarland } from "@/components/holiday/festive-garland";
+import {
+  ChampagneIcon,
+  FireworkIcon,
+  SparkleIcon,
+  SparklerIcon,
+} from "@/components/holiday/newyear-icons";
 import { useMediaQuery } from "@/components/holiday/use-media-query";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
-const sparkles = [
+type SparkleSpec = {
+  left?: string;
+  right?: string;
+  top: string;
+  delay: string;
+  size: number;
+  gold: boolean;
+};
+
+const sparkles: SparkleSpec[] = [
   { left: "3%", top: "13%", delay: "0s", size: 12, gold: true },
   { left: "8%", top: "32%", delay: "1.2s", size: 7, gold: false },
   { right: "3%", top: "15%", delay: "0.5s", size: 11, gold: true },
@@ -15,217 +41,72 @@ const sparkles = [
   { right: "10%", top: "48%", delay: "0.9s", size: 6, gold: false },
 ];
 
-function fourPointStar(cx: number, cy: number, radius: number) {
-  const q = radius * 0.16;
-  return `M${cx} ${cy - radius} Q${cx + q} ${cy - q} ${cx + radius} ${cy} Q${cx + q} ${cy + q} ${cx} ${cy + radius} Q${cx - q} ${cy + q} ${cx - radius} ${cy} Q${cx - q} ${cy - q} ${cx} ${cy - radius} Z`;
-}
+const sparklerButtonClass =
+  "pointer-events-auto inline-flex size-12 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-sm transition-[transform,background-color,color] duration-200 ease-out hover:-translate-y-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none";
 
-/** Clean single-stroke sparkler wand in the right-hand accent slot. */
-function SparklerWand() {
-  const tip = { x: 52, y: 146 };
-  const rays = Array.from({ length: 8 }, (_, i) => {
-    const angle = (i * Math.PI) / 4 - Math.PI / 2;
-    const inner = i % 2 === 0 ? 9 : 7;
-    const outer = i % 2 === 0 ? 17 : 12;
-    return {
-      x1: tip.x + Math.cos(angle) * inner,
-      y1: tip.y + Math.sin(angle) * inner,
-      x2: tip.x + Math.cos(angle) * outer,
-      y2: tip.y + Math.sin(angle) * outer,
-    };
-  });
+/** Interactive sparkler: waves once and asks the canvas for a gold burst. */
+function SparklerButton() {
+  const buttonRef = React.useRef<HTMLButtonElement>(null);
+  const [wave, setWave] = React.useState(0);
 
-  return (
-    <svg
-      className="absolute right-4 top-20 hidden h-72 w-28 lg:block xl:right-8"
-      viewBox="0 0 100 240"
-      fill="none"
-    >
-      <path
-        d="M45 226 C47 202 50 178 52 157"
-        stroke="var(--muted)"
-        strokeWidth="9"
-        strokeLinecap="round"
-        opacity="0.85"
-      />
-      <path
-        d="M45 226 C47 202 50 178 52 157"
-        stroke="var(--muted-foreground)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        opacity="0.75"
-      />
-      <g
-        stroke="var(--foreground)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.4"
-      >
-        <path d="M41 214 H52" />
-        <path d="M42 204 H53" />
-      </g>
-      <g
-        className="newyear-twinkle origin-center"
-        style={{ animationDelay: "0.2s" }}
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        fill="none"
-      >
-        <g className="text-amber-500/85 dark:text-amber-300/80">
-          {rays.map((ray, i) => (
-            <line key={i} {...ray} />
-          ))}
-          <circle cx={tip.x} cy={tip.y} r="2.4" fill="currentColor" stroke="none" />
-          <circle cx="33" cy="130" r="1.3" fill="currentColor" stroke="none" opacity="0.7" />
-          <circle cx="73" cy="126" r="1.1" fill="currentColor" stroke="none" opacity="0.65" />
-          <circle cx="62" cy="113" r="1.2" fill="currentColor" stroke="none" opacity="0.6" />
-          <circle cx="39" cy="109" r="1" fill="currentColor" stroke="none" opacity="0.55" />
-        </g>
-      </g>
-      <path
-        d={fourPointStar(74, 144, 7)}
-        className="fill-amber-500/75 dark:fill-amber-300/70"
-      />
-      <path
-        d={fourPointStar(30, 146, 5)}
-        fill="var(--muted-foreground)"
-        opacity="0.55"
-      />
-    </svg>
-  );
-}
-
-/** Minimal line-art firework burst replacing the old holly sprig. */
-function FireworkBurst() {
-  const cx = 60;
-  const cy = 60;
-  const rays = Array.from({ length: 12 }, (_, i) => {
-    const angle = (i * Math.PI) / 6;
-    const inner = i % 2 === 0 ? 6 : 9;
-    const outer = i % 2 === 0 ? 36 : 26;
-    return {
-      x1: cx + Math.cos(angle) * inner,
-      y1: cy + Math.sin(angle) * inner,
-      x2: cx + Math.cos(angle) * outer,
-      y2: cy + Math.sin(angle) * outer,
-    };
-  });
-  const dots = Array.from({ length: 6 }, (_, i) => {
-    const angle = (i * Math.PI) / 3 + Math.PI / 6;
-    const r = 46;
-    return { x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r };
-  });
+  const handleWave = React.useCallback(() => {
+    const button = buttonRef.current;
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      window.dispatchEvent(
+        new CustomEvent<FestiveBurstDetail>(FESTIVE_BURST_EVENT, {
+          detail: {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            strength: 1.6,
+          },
+        })
+      );
+    }
+    setWave((count) => count + 1);
+  }, []);
 
   return (
-    <svg
-      className="absolute left-4 top-20 hidden h-28 w-28 lg:block xl:left-8"
-      viewBox="0 0 120 120"
-      fill="none"
-    >
-      <g
-        className="newyear-twinkle origin-center"
-        style={{ animationDelay: "0.6s" }}
-        stroke="var(--muted-foreground)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.8"
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          ref={buttonRef}
+          type="button"
+          aria-label="Wave the sparkler"
+          className={sparklerButtonClass}
+          onClick={handleWave}
+        >
+          <span
+            key={wave}
+            className="festive-sparkler inline-flex items-center justify-center"
+            data-wave={wave > 0 ? "true" : undefined}
+          >
+            <SparklerIcon className="size-6" strokeWidth={1.55} />
+          </span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        side="left"
+        sideOffset={10}
+        className="rounded-xl bg-primary px-4 py-2 text-sm text-primary-foreground shadow-[0_10px_40px_-10px_rgba(0,0,0,0.3)] dark:shadow-[0_10px_40px_-10px_rgba(0,0,0,0.5)]"
       >
-        {rays.map((ray, i) => (
-          <line key={i} {...ray} />
-        ))}
-      </g>
-      <g fill="var(--muted-foreground)" opacity="0.6">
-        {dots.map((dot, i) => (
-          <circle key={i} cx={dot.x} cy={dot.y} r={i % 2 === 0 ? 1.6 : 1.2} />
-        ))}
-      </g>
-      <path
-        d={fourPointStar(cx, cy, 8)}
-        className="fill-amber-500/80 dark:fill-amber-300/75"
-      />
-    </svg>
-  );
-}
-
-/** Sparse star cluster and streamer replacing the old stocking. */
-function StarCluster() {
-  return (
-    <svg
-      className="absolute bottom-24 left-6 hidden h-[120px] w-24 lg:block xl:left-10"
-      viewBox="0 0 100 120"
-      fill="none"
-    >
-      <path
-        d="M12 110 C28 92 44 78 61 60 C71 49 79 37 83 24"
-        stroke="var(--muted-foreground)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        opacity="0.5"
-      />
-      <g
-        className="newyear-twinkle"
-        style={{ animationDelay: "1.4s" }}
-      >
-        <path
-          d={fourPointStar(60, 60, 12)}
-          fill="var(--muted)"
-          stroke="var(--muted-foreground)"
-          strokeWidth="1.3"
-          opacity="0.85"
-        />
-        <path
-          d={fourPointStar(82, 25, 8)}
-          className="fill-amber-500/75 dark:fill-amber-300/70"
-        />
-        <path
-          d={fourPointStar(40, 82, 7)}
-          fill="var(--muted)"
-          stroke="var(--muted-foreground)"
-          strokeWidth="1.2"
-          opacity="0.8"
-        />
-        <path
-          d={fourPointStar(72, 44, 5)}
-          fill="var(--muted-foreground)"
-          opacity="0.6"
-        />
-        <path
-          d={fourPointStar(24, 98, 4)}
-          className="fill-amber-500/65 dark:fill-amber-300/60"
-        />
-      </g>
-      <g fill="var(--muted-foreground)" opacity="0.5">
-        <circle cx="50" cy="96" r="1.3" />
-        <circle cx="84" cy="58" r="1.2" />
-        <circle cx="28" cy="74" r="1.1" />
-        <circle cx="66" cy="16" r="1" />
-      </g>
-    </svg>
-  );
-}
-
-function FrostEdge() {
-  return (
-    <div
-      className="absolute inset-x-0 bottom-0 h-24 opacity-60"
-      style={{
-        background: "linear-gradient(to top, var(--muted), transparent)",
-      }}
-    />
+        <p>Wave the sparkler</p>
+        <TooltipArrow className="fill-primary" />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
 function NewYearSparkles() {
   return (
     <>
-      {sparkles.map((sparkle, i) => (
-        <svg
-          key={i}
+      {sparkles.map((sparkle, index) => (
+        <SparkleIcon
+          key={index}
           className={`newyear-twinkle absolute ${
             sparkle.gold
               ? "text-amber-500/70 dark:text-amber-300/65"
-              : "text-muted-foreground/60"
+              : "text-muted-foreground/45"
           }`}
           style={{
             left: sparkle.left,
@@ -235,11 +116,7 @@ function NewYearSparkles() {
             height: sparkle.size,
             animationDelay: sparkle.delay,
           }}
-          viewBox="0 0 16 16"
-          fill="none"
-        >
-          <path d={fourPointStar(8, 8, 7)} fill="currentColor" />
-        </svg>
+        />
       ))}
     </>
   );
@@ -251,21 +128,42 @@ export function FestiveDecor() {
 
   if (!mounted || !festiveEnabled) return null;
 
-  // Reduced-motion visitors still see the decorations, but the garland is
-  // static unless they explicitly turned festive mode on from the dock.
+  // Reduced-motion visitors still see the complete decoration set, but the
+  // garland and sparkler only animate after an explicit dock toggle.
   const animated = !reducedMotion || hasExplicitPreference;
 
   return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
-    >
-      <FestiveGarland animated={animated} gentle={reducedMotion} />
-      <FireworkBurst />
-      <SparklerWand />
-      <StarCluster />
-      <FrostEdge />
-      <NewYearSparkles />
-    </div>
+    <>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden print:hidden"
+      >
+        <FestiveGarland animated={animated} gentle={reducedMotion} />
+
+        <span className="absolute left-6 top-24 hidden text-muted-foreground/45 lg:block xl:left-10">
+          <FireworkIcon className="size-24" strokeWidth={0.8} />
+        </span>
+
+        <span className="absolute bottom-24 left-6 hidden text-muted-foreground/40 lg:block xl:left-10">
+          <ChampagneIcon className="size-20" strokeWidth={0.85} />
+        </span>
+
+        {!animated && (
+          <span className="absolute right-8 top-44 hidden size-12 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm lg:inline-flex xl:right-12">
+            <SparklerIcon className="size-6" strokeWidth={1.55} />
+          </span>
+        )}
+
+        <NewYearSparkles />
+      </div>
+
+      {animated && (
+        <div className="pointer-events-none fixed inset-0 z-30 hidden overflow-hidden print:hidden lg:block">
+          <div className="absolute right-8 top-44 xl:right-12">
+            <SparklerButton />
+          </div>
+        </div>
+      )}
+    </>
   );
 }
