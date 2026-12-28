@@ -1,0 +1,182 @@
+---
+title: "Real-time chat in Expo and Express: WebSockets, optimistic sends, and reconnects"
+publishedAt: "2026-12-20"
+updatedAt: "2026-12-20"
+author: "Amal Raj K V"
+summary: "How I built Hivo Chat's messaging loop: a WebSocket gateway on Express, server-side auth, persisted-before-ack messages, optimistic React Native updates, typing/read events, and reconnect sync."
+image: "/projects/hivo-chat.png"
+---
+
+A chat demo needs one WebSocket and a `messages.push()`. A chat people trust needs a bit more: messages that do not duplicate when a send retries, an optimistic UI that rolls back cleanly, typing indicators that expire, read receipts that never move backwards, and a reconnect path that catches up on what was missed while the phone was offline.
+
+Hivo Chat is a 1-on-1 messaging app with 24-hour stories, typing indicators, read receipts, reactions, and media sharing. The client is Expo + Expo Router (React Native, TypeScript) and the backend is Node/Express with WebSockets, MongoDB/Mongoose, Clerk auth, and Cloudinary for media.
+
+**Project reference:** [RexSixT9/hivo-chat](https://github.com/RexSixT9/hivo-chat). The code below is simplified from the real implementation to show the shape of each piece.
+
+## 1. One authenticated WebSocket gateway
+
+I attach one `WebSocketServer` to the same HTTP server that serves the Express API, and keep a map of `userId -> sockets`. A user can have the app open on a phone and a simulator at the same time, so a map of sets is simpler than assuming one socket per user.
+
+Authentication happens as the first frame after connecting. The token comes from Clerk on the device, the server verifies it, and the user ID comes from the verified token — never from the message payload.
+
+```ts
+// server/realtime.ts (simplified)
+import type { Server } from "node:http";
+import { WebSocketServer, WebSocket } from "ws";
+
+const sockets = new Map<string, Set<WebSocket>>();
+
+export function attachRealtime(server: Server) {
+  const wss = new WebSocketServer({ server, path: "/ws" });
+
+  wss.on("connection", (socket) => {
+    let userId: string | null = null;
+    const authTimer = setTimeout(() => socket.close(4001, "auth timeout"), 5000);
+
+    socket.on("message", async (raw) => {
+      const event = JSON.parse(raw.toString());
+
+      if (event.type === "auth") {
+        userId = await verifyClerkToken(event.token);
+        if (!userId) return socket.close(4003, "unauthorized");
+
+        clearTimeout(authTimer);
+        const set = sockets.get(userId) ?? new Set<WebSocket>();
+        set.add(socket);
+        sockets.set(userId, set);
+        socket.send(JSON.stringify({ type: "auth.ok" }));
+        return;
+      }
+
+      if (!userId) return socket.close(4003, "unauthorized");
+      // authenticated events: message.send, typing.start/stop, read.updated, reaction.toggle
+    });
+
+    socket.on("close", () => {
+      clearTimeout(authTimer);
+      if (!userId) return;
+      const set = sockets.get(userId);
+      set?.delete(socket);
+      if (set?.size === 0) sockets.delete(userId);
+    });
+  });
+}
+```
+
+The client reconnects with a fresh token, and the server derives the sender from the socket's verified `userId` on every event.
+
+## 2. Persist first, acknowledge second
+
+The client generates a stable `clientId` before sending. The server validates that the sender belongs to the conversation, writes the message to MongoDB, and only then broadcasts `message.created` with both the `clientId` and the real database `_id`.
+
+That gives me two useful properties:
+
+- the optimistic message on the sender's phone can be replaced by the persisted one;
+- retries are safe if the socket drops after the write but before the acknowledgement.
+
+The dedupe boundary is a unique compound index on `conversationId + clientId`. If a retry hits a duplicate-key error, the server looks up the existing message and returns the same acknowledgement instead of creating a second copy.
+
+```ts
+// models/Message.ts (Mongoose, simplified)
+const messageSchema = new Schema({
+  conversationId: { type: Schema.Types.ObjectId, ref: "Conversation", required: true, index: true },
+  senderId: { type: String, required: true },
+  text: { type: String, required: true, maxlength: 4000 },
+  clientId: { type: String, required: true },
+  createdAt: { type: Date, default: Date.now },
+});
+
+messageSchema.index({ conversationId: 1, clientId: 1 }, { unique: true });
+```
+
+## 3. Optimistic sends in React Native
+
+On the device, the message list holds both server messages and pending ones. A pending message is appended immediately with status `sending`, and the same object is reconciled when the server event arrives.
+
+```tsx
+type ChatMessage = {
+  id: string; // server id once acknowledged
+  clientId: string; // stable id created on the device
+  text: string;
+  status: "sending" | "sent" | "failed";
+};
+
+function sendMessage(text: string, conversationId: string) {
+  const clientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+  setMessages((current) => [
+    ...current,
+    { id: clientId, clientId, text, status: "sending" },
+  ]);
+
+  socket.send(JSON.stringify({ type: "message.send", conversationId, clientId, text }));
+}
+
+function onMessageCreated(event: MessageCreated) {
+  setMessages((current) => {
+    const exists = current.some((m) => m.clientId === event.clientId);
+    if (!exists) return [...current, toChatMessage(event)];
+
+    return current.map((m) =>
+      m.clientId === event.clientId
+        ? { ...m, id: event.id, createdAt: event.createdAt, status: "sent" }
+        : m
+    );
+  });
+}
+```
+
+This also handles the case where the server broadcasts the message back to the sender before the acknowledgement: matching by `clientId` updates the pending row instead of duplicating it. If a send fails and the socket reconnects, the UI can offer a retry that reuses the same `clientId`.
+
+`FlatList` uses `clientId` as `keyExtractor` (`id` changes when the server acknowledges), and failures show a retry affordance instead of silently disappearing.
+
+## 4. Typing indicators are ephemeral
+
+Typing state is not worth a database write. The client emits `typing.start` when the input becomes non-empty, throttles further starts, and emits `typing.stop` on send, blur, or after a short idle timeout. The server forwards it only to the other participant in the conversation, and the receiver clears the indicator after a few seconds even if the stop event never arrives.
+
+```ts
+socket.send(JSON.stringify({ type: "typing.start", conversationId }));
+// Re-emit at most every ~2s while typing; send typing.stop on submit or after ~2.5s idle
+```
+
+Because the indicator expires on its own, a socket that drops mid-typing never leaves a stale "typing..." label on the other screen.
+
+## 5. Read receipts and reactions
+
+Read receipts need a monotonic rule: a user's `lastReadAt` (or last-read message sequence) only moves forward. When the user opens or scrolls a conversation, the client sends the latest message it has seen, the server stores the maximum, and broadcasts `read.updated` to the other participant. Updating with a `max(existing, incoming)` check makes out-of-order socket events harmless.
+
+Reactions are small mutations on an existing message (`reaction.toggle` with emoji + message id). The server checks conversation membership, updates the message, and broadcasts the new reaction set. Both read receipts and reactions are persisted because they need to survive a refresh; typing events are not.
+
+## 6. Reconnect, resync, and clean up
+
+Mobile clients switch networks and get backgrounded constantly, so reconnect is part of normal operation rather than an error path. I use exponential backoff with jitter, and trigger an immediate reconnect attempt when the app returns to the foreground.
+
+```ts
+function connectWithBackoff(attempt = 0) {
+  const socket = new WebSocket(url);
+
+  socket.onopen = () => {
+    attempt = 0;
+    socket.send(JSON.stringify({ type: "auth", token: getToken() }));
+    socket.send(JSON.stringify({ type: "sync", since: lastSeenAt }));
+  };
+
+  socket.onclose = () => {
+    const delay = Math.min(30_000, 500 * 2 ** attempt) + Math.random() * 500;
+    setTimeout(() => connectWithBackoff(attempt + 1), delay);
+  };
+}
+```
+
+On reconnect, `sync` (or a REST call to `GET /conversations/:id/messages?after=...`) returns anything newer than the last message timestamp the client has, so messages sent while offline show up without refetching the whole history. On the server, a ping/pong heartbeat terminates dead connections that never fired a clean close event.
+
+Media and 24-hour stories stay off the socket. Uploads go through authenticated REST routes to Cloudinary, and the resulting URL is attached to a message. That keeps the WebSocket payloads small and avoids half-uploaded binary state in the realtime layer.
+
+## What I'd do next
+
+- Move from a single-process connection map to a pub/sub layer (Redis) if the API runs on more than one instance.
+- Add cursor-based history pagination instead of loading a full conversation on open.
+- Store per-conversation unread counts on the server instead of recomputing them on the client.
+- Add integration tests that simulate reconnects, duplicate `clientId` writes, and out-of-order read receipts.
+
+The main lesson from Hivo Chat: the socket is just the transport. The product behaviour comes from the invariants around it — authenticated identity, idempotent writes, monotonic read state, and a reconnect path that assumes the network will disappear.

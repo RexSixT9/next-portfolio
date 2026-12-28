@@ -1,0 +1,205 @@
+---
+title: "Streaming AI responses in Next.js: route handlers, cancellation, and partial output"
+publishedAt: "2026-12-16"
+updatedAt: "2026-12-16"
+author: "Amal Raj K V"
+summary: "A practical streaming pattern for ChatGPT/Claude-style features in Next.js: keep provider keys on the server, forward deltas from a route handler, parse NDJSON on the client, cancel upstream calls with AbortSignal, and handle partial output and errors safely."
+image: "/projects/dealdrop.png"
+---
+
+Streaming is the difference between an AI feature that feels broken and one that feels alive. Instead of staring at a spinner for eight seconds, the user watches the answer arrive. But streaming adds a new set of failure modes: half-parsed chunks, aborted requests that keep billing the provider, and error messages rendered as if they were model output.
+
+This is the streaming follow-up to my [safe AI API integration guide](/blog/integrating-ai-apis-safely), which covers keys, validation, rate limits, and cost controls. **Project reference:** the patterns below come from my AI API experiments (ChatGPT/Claude-style APIs) wired into Next.js side projects.
+
+## 1. The browser talks to your route handler, never the provider
+
+The provider key stays on the server. The client sends the conversation to your own `POST /api/chat` route handler; that handler validates the body, checks auth/rate limits, calls the provider with streaming enabled, and forwards text deltas to the browser.
+
+```ts
+// app/api/chat/route.ts (simplified)
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { streamAssistantReply } from "@/lib/ai";
+
+export const runtime = "nodejs";
+
+const Body = z.object({
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().min(1).max(4000),
+      })
+    )
+    .min(1)
+    .max(20),
+});
+
+export async function POST(request: Request) {
+  const parsed = Body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  // Add auth + rate limiting before doing any provider work (see the safety guide).
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const send = (event: unknown) => {
+        controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      };
+
+      try {
+        for await (const delta of streamAssistantReply(
+          parsed.data.messages,
+          request.signal
+        )) {
+          if (delta) send({ type: "delta", text: delta });
+        }
+        send({ type: "done" });
+      } catch (error) {
+        if (!request.signal.aborted) {
+          console.error("chat stream failed", error);
+          send({ type: "error", message: "The response was interrupted." });
+        }
+      } finally {
+        try {
+          controller.close();
+        } catch {
+          // Already closed when the client cancelled the stream.
+        }
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "application/x-ndjson; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+```
+
+`streamAssistantReply` is a small adapter around the provider SDK that yields text chunks and passes the `AbortSignal` into the provider request. Keeping it as an async generator means the route handler does not care which provider is behind it.
+
+## 2. Choose a framing that survives chunk boundaries
+
+Network chunks do not line up with tokens or lines. One read from the stream might contain three delta events, or half of one JSON object. Whatever framing you choose, the client must buffer until it sees a complete record.
+
+I prefer newline-delimited JSON (NDJSON) for a `fetch`-based POST stream:
+
+- one JSON object per line, always ending with `\n`;
+- JSON encoding handles quotes and newlines inside the model text safely;
+- each event has an explicit type (`delta`, `done`, `error`), so UI state is unambiguous.
+
+SSE (`text/event-stream`) works too, but `EventSource` only supports GET, so a POST chat stream still ends up using `fetch` and a reader. NDJSON keeps the parser smaller. The response headers above also disable buffering and transformation so proxies and CDNs do not hold the whole answer until the end.
+
+## 3. Read the stream on the client without breaking lines
+
+On the client, decode with `{ stream: true }`, split on newlines, and keep the last incomplete line in a buffer for the next chunk.
+
+```ts
+type ChatEvent =
+  | { type: "delta"; text: string }
+  | { type: "done" }
+  | { type: "error"; message: string };
+
+async function readNdjson(
+  response: Response,
+  onEvent: (event: ChatEvent) => void
+) {
+  if (!response.body) throw new Error("No response body");
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+
+      for (const line of lines) {
+        if (line.trim()) onEvent(JSON.parse(line) as ChatEvent);
+      }
+    }
+
+    buffer += decoder.decode();
+    if (buffer.trim()) onEvent(JSON.parse(buffer) as ChatEvent);
+  } finally {
+    reader.releaseLock();
+  }
+}
+```
+
+Then the send handler appends deltas to the current assistant message and branches on `done` / `error`:
+
+```ts
+const controller = new AbortController();
+
+const response = await fetch("/api/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ messages }),
+  signal: controller.signal,
+});
+
+if (!response.ok) throw new Error("Request failed");
+
+await readNdjson(response, (event) => {
+  if (event.type === "delta") {
+    setAnswer((current) => current + event.text);
+  } else if (event.type === "done") {
+    setStatus("complete");
+  } else {
+    setError(event.message);
+  }
+});
+```
+
+A common bug is parsing each raw chunk as one JSON object. The buffer + `lines.pop()` pattern above avoids it.
+
+## 4. Cancel end to end: browser, route, provider
+
+If the user clicks **Stop**, navigates away, or closes the tab, the browser aborts the fetch with an `AbortController`. That aborts the HTTP request, which fires `request.signal` in the route handler, which must abort the provider call. If any link in that chain is missing, the server keeps generating tokens and paying for a response nobody will read.
+
+```ts
+// lib/ai.ts (adapter shape)
+export async function* streamAssistantReply(
+  messages: ChatMessage[],
+  signal: AbortSignal
+): AsyncGenerator<string> {
+  const response = await provider.stream({ messages, signal });
+
+  for await (const chunk of response) {
+    if (signal.aborted) break;
+    if (chunk.text) yield chunk.text;
+  }
+}
+```
+
+Two practical additions:
+
+- **Timeout:** combine the client signal with a server timeout using `AbortSignal.any([request.signal, AbortSignal.timeout(30_000)])` so a stuck upstream cannot hold a connection forever.
+- **Cleanup in React:** create the `AbortController` per request, abort it in the effect cleanup or on unmount, and ignore state updates if `signal.aborted` is true.
+
+When the abort is the user's own action, I keep the partial answer visible and mark it "stopped" rather than treating it as an error. When the provider fails mid-stream, the partial text stays, the error event sets an inline retry state, and the next attempt can resend the conversation with the partial assistant message included or discarded — whichever the product wants. Just don't save a half-answer as if it were a complete assistant turn without marking it.
+
+## 5. UX states and safety details that matter
+
+- **While streaming:** disable the submit button or turn it into **Stop**; keep the user's message visible; auto-scroll if you implement it, but let the user scroll away without being yanked back.
+- **Rendering:** render model output as plain text or through a Markdown renderer that escapes HTML. Never use `dangerouslySetInnerHTML` on model output.
+- **Errors:** map failures to short user-facing messages while logging details server-side without secrets or full private prompts.
+- **Limits:** enforce message count/length, rate limits, and spend caps before starting the stream. A streaming endpoint is still an API endpoint that can be abused.
+- **Structured output:** if the client needs JSON, stream only after validating the final object with Zod, or stream progress events while keeping the payload validated at the end.
+- **Runtime:** use a runtime that supports streaming and the provider SDK. In Next.js App Router, a Node.js route handler is the least surprising default.
+
+Streaming is mostly about boundaries: keep keys and rate limits on the server, keep framing boundaries explicit in the parser, and keep cancellation wired through every layer. Once those are in place, the feature drops from a slow spinner to a responsive assistant that stops the moment the user asks it to.
